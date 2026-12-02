@@ -65,3 +65,23 @@ jobs:
     # shellcheck comes with the ubuntu-24.04 runner image, which lists it among its installed packages.
     - name: Lint the build script
       run: shellcheck image/build.sh
+
+  # The one check rulesets require. It needs every job that verifies the change and none that deploys or only
+  # benchmarks, so a slow or noisy job never holds a merge. A skipped job counts as passed.
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [module, checks]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Require every job above to have succeeded
+        run: |
+          if [[ "${{ contains(needs.*.result, 'failure') }}" == "true" ]]; then
+            echo "::error::at least one required job failed"
+            exit 1
+          fi
+          if [[ "${{ contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            echo "::error::at least one required job was cancelled"
+            exit 1
+          fi
