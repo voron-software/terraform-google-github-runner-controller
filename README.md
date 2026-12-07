@@ -48,3 +48,7 @@ Each runner VM takes an external IPv4 address and its vCPUs from the project's C
 need raising before the unit can run more than a few jobs at once ([Quota](docs/reference/tiers.md#quota)). What the project and the
 deployer need first is in [Deployer requirements](docs/reference/deployer-requirements.md), and the steps from an empty project to the
 first job are in [Installing a unit](docs/guides/installing-a-unit.md). The rest is in the [documentation index](docs/README.md).
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
