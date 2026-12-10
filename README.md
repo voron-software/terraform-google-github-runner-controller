@@ -14,7 +14,7 @@ is not part of this repository.
 
 ```hcl
 module "unit" {
-  source = "git::https://github.com/voron-software/terraform-google-github-runner-controller.git?ref=v0.2.0"
+  source = "git::https://github.com/voron-software/terraform-google-github-runner-controller.git?ref=v<X.Y.Z>"
 
   project_id                 = "my-runners"
   location                   = "europe-west3"
@@ -30,15 +30,16 @@ module "unit" {
 }
 ```
 
-Pin `ref` to a release tag; a tag is never moved. Target state: the module is also published on the Terraform Registry, as
-`voron-software/github-runner-controller/google`, and a caller can then use that source with `version = "0.2.0"`. The image action
+Pin `ref` to a [release](https://github.com/voron-software/terraform-google-github-runner-controller/releases) tag; a tag is
+never moved. Target state: the module is also published on the Terraform Registry, as
+`voron-software/github-runner-controller/google`, and a caller can then use that source with `version = "<X.Y.Z>"`. The image action
 below is always fetched from GitHub.
 
 Build the unit's image from a workflow that has authenticated as the unit's deployer, on a GitHub-hosted runner, then set
 `boot_baked_image = true`:
 
 ```yaml
-- uses: voron-software/terraform-google-github-runner-controller/image@v0.2.0
+- uses: voron-software/terraform-google-github-runner-controller/image@v<X.Y.Z>
   with:
     project-id: my-runners
     zone: europe-west10-b
