@@ -145,10 +145,15 @@ resource "google_cloud_run_v2_service" "cache" {
     # The second generation has the faster network the uploads stream over, and 512Mi below is its least memory.
     execution_environment = "EXECUTION_ENVIRONMENT_GEN2"
 
-    # Nothing is held in memory but caches (the key set, the account's email), so instances need no coordination and may scale out.
+    # One instance at most, as for the controller, by the owner's decision and not for correctness: the bucket's preconditions keep
+    # instances apart, and nothing in memory is more than a cache. The invoker check is off, so anyone who reaches the URL can make
+    # Cloud Run start instances, and the count is what bounds what unwanted traffic can cost. Every request of every job saving at
+    # once lands on the one instance, up to Cloud Run's 80 concurrent requests per instance (its default at 1 vCPU, left unset). A
+    # saving job holds up to eight block PUTs at once, so about nine jobs save together before Cloud Run answers 429
+    # (docs/architecture/cache-service.md, "Why these choices").
     scaling {
       min_instance_count = 0
-      max_instance_count = var.cache_max_instances
+      max_instance_count = 1
     }
 
     containers {

@@ -236,8 +236,8 @@ run "the_cache_service_runs_in_the_runners_region_with_the_designed_shape" {
   }
 
   assert {
-    condition     = google_cloud_run_v2_service.cache[0].template[0].scaling[0].min_instance_count == 0 && google_cloud_run_v2_service.cache[0].template[0].scaling[0].max_instance_count == 4
-    error_message = "the cache service must scale to zero and cap at cache_max_instances, 4 by default"
+    condition     = google_cloud_run_v2_service.cache[0].template[0].scaling[0].min_instance_count == 0 && google_cloud_run_v2_service.cache[0].template[0].scaling[0].max_instance_count == 1
+    error_message = "the cache service must scale to zero and run one instance at most, as the controller does"
   }
 
   assert {
@@ -299,20 +299,6 @@ run "the_cache_ingress_can_be_opened_to_all" {
   assert {
     condition     = google_cloud_run_v2_service.cache[0].ingress == "INGRESS_TRAFFIC_ALL"
     error_message = "cache_ingress = all must open the service to all traffic"
-  }
-}
-
-run "the_cache_max_instances_reach_the_service" {
-  command = plan
-
-  variables {
-    cache_image         = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
-    cache_max_instances = 20
-  }
-
-  assert {
-    condition     = google_cloud_run_v2_service.cache[0].template[0].scaling[0].max_instance_count == 20
-    error_message = "cache_max_instances must cap the cache service"
   }
 }
 

@@ -67,3 +67,23 @@ fn the_placement_test_names_every_resource_of_the_module() {
         );
     }
 }
+
+/// The cache service is held to one instance by the owner's decision (cache.tf), a fixed limit like the controller's, so no input
+/// may lift it. `tofu test` cannot see that an input is absent: a run that sets an undeclared variable does not fail on it.
+#[test]
+fn the_cache_instance_limit_is_no_input() {
+    let dir = repo_path("");
+    for entry in fs::read_dir(&dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()))
+    {
+        let path = entry.expect("directory entry").path();
+        if path.extension().is_none_or(|e| e != "tf") {
+            continue;
+        }
+        let text = fs::read_to_string(&path).expect("readable module file");
+        assert!(
+            !text.contains("variable \"cache_max_instances\""),
+            "{} declares cache_max_instances: the cache service is held to one instance",
+            path.display()
+        );
+    }
+}

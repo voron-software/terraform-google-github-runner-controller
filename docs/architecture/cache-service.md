@@ -18,7 +18,6 @@ separate switch would allow a cache that is on with no image to run.
 |---|---|---|
 | `cache_image` | null | The service's image, pinned by the rules of `controller_image`. Setting it creates everything below |
 | `cache_ingress` | `internal` | `internal` or `all` ([Ingress](#ingress)) |
-| `cache_max_instances` | 4 | Most instances at once, 1 to 100 |
 
 The unit's organisation, `github_org_id`, is the one owner whose jobs may use the cache: the service gets it as
 `CACHE_REPOSITORY_OWNER_IDS`, and refuses a runtime token whose `repository_owner_id` is another. The service's optional settings
@@ -35,7 +34,7 @@ region:
 |---|---|---|
 | Bucket | `<project>-gh-cache` | Standard class, uniform access, public access prevention enforced, versioning off, soft delete off, and three lifecycle rules: `uploads/` and `pending/` deleted at age 1 day, `entries/` 7 days after their `customTime` |
 | Service account | `cache-runtime` | `roles/storage.objectUser` on the bucket, `roles/iam.serviceAccountTokenCreator` on itself, no project role |
-| Cloud Run service | `cache` | Runs as `cache-runtime`; 0 to `cache_max_instances` instances, CPU only during requests, 1 vCPU and 512Mi on the second generation, HTTP/2 to the container (`h2c` on 8080), a 3600 s request timeout, invoker check off, ingress from `cache_ingress` |
+| Cloud Run service | `cache` | Runs as `cache-runtime`; 0 to 1 instance, CPU only during requests, 1 vCPU and 512Mi on the second generation, HTTP/2 to the container (`h2c` on 8080), a 3600 s request timeout, invoker check off, ingress from `cache_ingress` |
 
 The service's environment is `CACHE_BUCKET`, `CACHE_BASE_URL` and `CACHE_REPOSITORY_OWNER_IDS`, the last being `github_org_id`, the
 same value the controller gets as `GITHUB_ORG_ID`. `CACHE_BASE_URL` and the controller's `RUNNER_CACHE_SERVICE_URL` are the same
@@ -58,6 +57,16 @@ measurement is in the controller codebase's design doc.
   file exists. An account does not hold that on itself by default, and a project-level grant would let it sign as every account in
   the project, the deploy identity included. The binding on the account is the module's one service account IAM binding.
 - **The invoker check is off**, as on the controller ([Security model](security-model.md#the-cache-service-authenticates-every-caller)).
+- **One instance at most**, as for the controller, fixed and not an input. Nothing requires it: instances keep no state in memory
+  that they would have to share, and the bucket's preconditions keep concurrent saves apart. It is the owner's bound on cost and
+  exposure: with the invoker check off, anyone who reaches the URL can make Cloud Run start instances, and the instance count is
+  what bounds what unwanted traffic can cost. The consequence is that every request of every job saving at once lands on the one
+  instance, which takes Cloud Run's default of 80 concurrent requests at 1 vCPU (the module leaves the setting unset). A saving
+  job holds up to eight 64 MiB block PUTs at once, plus a few small RPCs before and after them, so about nine jobs can save
+  together before Cloud Run answers `429`. A restore adds one short RPC and reads the bucket through a signed URL, not through
+  the service. A unit whose tiers' `max_runners` add up past that, and whose quota lets that many run at once
+  ([Quota](../reference/tiers.md#quota)), can see saves fail when they all save together, which the cache client reports as a
+  warning, and the job goes on.
 - **The APIs are not enabled by the module**, which enables none ([Deployer requirements](../reference/deployer-requirements.md)).
 
 ## Ingress

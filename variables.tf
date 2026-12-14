@@ -283,19 +283,3 @@ variable "cache_ingress" {
     error_message = "cache_ingress must be \"internal\" or \"all\"."
   }
 }
-
-# The service keeps nothing in memory that instances must agree on, so it may scale out. The cap is a bound on the bill and on
-# the bucket's request rate: a saving job sends up to eight 64 MiB PUTs at once, and an instance takes many requests, so four
-# serve several jobs saving together. 100 keeps a typo from becoming a bill, as for `max_runners`.
-variable "cache_max_instances" {
-  type        = number
-  description = "Most instances of the cache service at once. Read only while `cache_image` is set."
-  default     = 4
-  nullable    = false
-
-  validation {
-    condition     = var.cache_max_instances >= 1 && var.cache_max_instances <= 100 && var.cache_max_instances == floor(var.cache_max_instances)
-    error_message = "cache_max_instances must be a whole number from 1 to 100."
-  }
-}
-

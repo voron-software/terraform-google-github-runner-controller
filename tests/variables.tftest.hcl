@@ -708,52 +708,6 @@ run "rejects_a_cache_ingress_spelled_as_the_api_value" {
   expect_failures = [var.cache_ingress]
 }
 
-run "accepts_the_cache_instance_bounds" {
-  command = plan
-
-  variables {
-    cache_max_instances = 1
-  }
-}
-
-run "accepts_the_most_cache_instances" {
-  command = plan
-
-  variables {
-    cache_max_instances = 100
-  }
-}
-
-run "rejects_no_cache_instances" {
-  command = plan
-
-  variables {
-    cache_max_instances = 0
-  }
-
-  expect_failures = [var.cache_max_instances]
-}
-
-run "rejects_too_many_cache_instances" {
-  command = plan
-
-  variables {
-    cache_max_instances = 101
-  }
-
-  expect_failures = [var.cache_max_instances]
-}
-
-run "rejects_a_fractional_cache_instance_count" {
-  command = plan
-
-  variables {
-    cache_max_instances = 2.5
-  }
-
-  expect_failures = [var.cache_max_instances]
-}
-
 # The organisation's numeric id names the unit's organisation to the controller and the cache service alike. It exists before the
 # GitHub App does, so it has no `0` sentinel.
 run "rejects_an_organisation_id_of_zero" {
