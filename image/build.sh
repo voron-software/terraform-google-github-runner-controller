@@ -4,7 +4,7 @@
 # from. Google runs the script as root on the VM's first boot.
 #
 # The VM has no service account and no scopes, so nothing here can reach a Google API, and nothing here may need a secret. The only
-# inputs are the instance attributes RUNNER_VERSION and RUNNER_SHA256, which the workflow copies from image/runner-version.env.
+# inputs are the instance attributes RUNNER_RELEASE and RUNNER_SHA256, which the workflow copies from image/runner-version.env.
 #
 # The workflow tells success from failure by one line on the serial console, written as the last thing the script does. The VM
 # stops either way (the EXIT trap below), so a failed build does not sit running until the workflow's timeout.
@@ -53,9 +53,9 @@ metadata() {
 }
 
 # The pin lives in image/runner-version.env and is never written here, so there are not two places to keep in step. The format checks keep a malformed attribute from reaching a download URL or the digest comparison.
-RUNNER_VERSION="$(metadata RUNNER_VERSION)"
+RUNNER_RELEASE="$(metadata RUNNER_RELEASE)"
 RUNNER_SHA256="$(metadata RUNNER_SHA256)"
-[[ $RUNNER_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "gh-image: RUNNER_VERSION attribute is missing or malformed" >&2; exit 1; }
+[[ $RUNNER_RELEASE =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "gh-image: RUNNER_RELEASE attribute is missing or malformed" >&2; exit 1; }
 [[ $RUNNER_SHA256 =~ ^[0-9a-f]{64}$ ]] || { echo "gh-image: RUNNER_SHA256 attribute is missing or malformed" >&2; exit 1; }
 
 # Docker's documented apt setup for Ubuntu: https://docs.docker.com/engine/install/ubuntu/. Nothing is pinned, so each rebuild gets
@@ -164,23 +164,24 @@ AS_RUNNER
 
 # Installed here so that a VM does not download and unpack it on every job. The check is the one runner.sh makes, so a pin that
 # does not match the download fails the build and not a job.
-echo "gh-image: installing runner $RUNNER_VERSION"
+echo "gh-image: installing runner $RUNNER_RELEASE"
 runner_home=/home/runner/actions-runner
 # Where jobs are checked out: the controller puts "../work" in the JIT config (relative to $runner_home), as on GitHub-hosted runners.
 # The runner creates it if it is missing; it is made here so that the path is stated in one place and owned by `runner`.
 runner_work=/home/runner/work
-tarball="actions-runner-linux-x64-$RUNNER_VERSION.tar.gz"
+tarball="actions-runner-linux-x64-$RUNNER_RELEASE.tar.gz"
 install -d -o runner -g runner "$runner_home" "$runner_work"
-curl -fsSL --retry 5 -o "/tmp/$tarball" "https://github.com/actions/runner/releases/download/v$RUNNER_VERSION/$tarball"
+curl -fsSL --retry 5 -o "/tmp/$tarball" "https://github.com/voron-software/github-actions-runner/releases/download/v$RUNNER_RELEASE/$tarball"
 echo "$RUNNER_SHA256  /tmp/$tarball" | sha256sum --check --quiet -
 tar -xzf "/tmp/$tarball" -C "$runner_home"
 rm "/tmp/$tarball"
 chown -R runner:runner "$runner_home"
 (cd "$runner_home" && ./bin/installdependencies.sh)
-# runner.sh skips its own download only when this stamp names the version it pins, so an image that is behind a runner bump falls
-# back to the full install instead of running an older runner.
+# runner.sh skips its own download only when this stamp names the release it pins, so an image that is behind a runner bump falls
+# back to the full install instead of running an older runner. The whole release and not the version the runner reports, or a
+# second fork release of the same upstream version would be taken for the first.
 install -d /etc/gh-runner-image
-printf '%s\n' "$RUNNER_VERSION" > /etc/gh-runner-image/runner-version
+printf '%s\n' "$RUNNER_RELEASE" > /etc/gh-runner-image/runner-version
 
 # Every tool a workflow is told about, run once as the account that will use it. A tool that did not install, or a runner account
 # that cannot reach Docker or find cargo, fails the build here and not in somebody's job. The output also lands in the serial log.

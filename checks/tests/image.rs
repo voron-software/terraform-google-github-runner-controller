@@ -31,20 +31,24 @@ fn parse_env(text: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// The pin is a release of the runner fork, `vX.Y.Z.N`: upstream's version and the fork's count of its own releases of it
+/// (docs/architecture/runner-image.md#one-source-for-the-runner-version). Renovate rewrites it through a regex
+/// (.github/renovate.json5), so the shape it matches is held here.
 #[test]
-fn the_pin_file_holds_exactly_a_version_and_a_digest() {
-    let pin = parse_env(&repo_file("image/runner-version.env"));
+fn the_pin_file_holds_exactly_a_fork_release_and_a_digest() {
+    let text = repo_file("image/runner-version.env");
+    let pin = parse_env(&text);
     assert_eq!(
         pin.keys().map(String::as_str).collect::<Vec<_>>(),
-        ["RUNNER_SHA256", "RUNNER_VERSION"]
+        ["RUNNER_RELEASE", "RUNNER_SHA256"]
     );
-    let version = &pin["RUNNER_VERSION"];
+    let release = &pin["RUNNER_RELEASE"];
     assert!(
-        version.split('.').count() == 3
-            && version
+        release.split('.').count() == 4
+            && release
                 .split('.')
                 .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit())),
-        "RUNNER_VERSION is not major.minor.patch: {version:?}"
+        "RUNNER_RELEASE is not major.minor.patch.release: {release:?}"
     );
     let digest = &pin["RUNNER_SHA256"];
     assert!(
@@ -53,6 +57,60 @@ fn the_pin_file_holds_exactly_a_version_and_a_digest() {
                 .chars()
                 .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)),
         "RUNNER_SHA256 is not 64 lowercase hex digits: {digest:?}"
+    );
+    // Renovate's regex needs the two lines next to each other, the release first.
+    assert!(text.contains(&format!(
+        "RUNNER_RELEASE={release}\nRUNNER_SHA256={digest}\n"
+    )));
+}
+
+/// The action and build.sh each check the release's shape before it reaches instance metadata or a download URL, and both must
+/// admit the four-part form the pin file holds, or a valid pin would fail the build.
+#[test]
+fn the_action_and_build_sh_check_the_release_for_the_four_part_form() {
+    let four_parts = r"=~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]";
+    let action = workflow_step_script(&repo_file("image/action.yml"), "Read the runner pin");
+    assert!(
+        action.contains("sed -n 's/^RUNNER_RELEASE=//p'"),
+        "{action}"
+    );
+    assert!(
+        action.contains(&format!("[[ $release {four_parts}")),
+        "{action}"
+    );
+    assert!(
+        action.contains("echo \"RUNNER_RELEASE=$release\""),
+        "{action}"
+    );
+    let create = workflow_step_script(&repo_file("image/action.yml"), "Create the build VM");
+    assert!(
+        create.contains(
+            "--metadata \"RUNNER_RELEASE=${RUNNER_RELEASE},RUNNER_SHA256=${RUNNER_SHA256},"
+        ),
+        "{create}"
+    );
+    let build = repo_file("image/build.sh");
+    assert!(build.contains(&format!("[[ $RUNNER_RELEASE {four_parts}")));
+    for file in ["image/action.yml", "image/build.sh"] {
+        assert!(
+            !repo_file(file).contains("RUNNER_VERSION"),
+            "{file} still uses RUNNER_VERSION"
+        );
+    }
+}
+
+/// Upstream's package lacks the results URL override the cache service relies on, so the image gets the fork's package of the
+/// pinned release, whose name has the whole four-part release in it.
+#[test]
+fn build_sh_downloads_the_fork_release_it_is_given() {
+    let build = repo_file("image/build.sh");
+    assert!(build.contains("tarball=\"actions-runner-linux-x64-$RUNNER_RELEASE.tar.gz\"\n"));
+    assert!(build.contains(
+        "\"https://github.com/voron-software/github-actions-runner/releases/download/v$RUNNER_RELEASE/$tarball\""
+    ));
+    assert!(
+        !build.contains("github.com/actions/runner/releases"),
+        "build.sh still downloads from upstream"
     );
 }
 
@@ -65,10 +123,10 @@ fn build_sh_has_no_pin_of_its_own() {
         .filter(|l| !l.trim_start().starts_with('#'))
         .collect::<Vec<_>>()
         .join("\n");
-    assert!(code.contains("metadata RUNNER_VERSION"));
+    assert!(code.contains("metadata RUNNER_RELEASE"));
     assert!(code.contains("metadata RUNNER_SHA256"));
-    for line in code.lines().filter(|l| l.contains("RUNNER_VERSION=\"")) {
-        assert!(line.contains("$(metadata "), "a literal version: {line}");
+    for line in code.lines().filter(|l| l.contains("RUNNER_RELEASE=\"")) {
+        assert!(line.contains("$(metadata "), "a literal release: {line}");
     }
     let longest_hex_run = code
         .split(|c: char| !(c.is_ascii_digit() || ('a'..='f').contains(&c)))
@@ -480,15 +538,17 @@ fn the_action_builds_the_family_the_module_boots() {
 }
 
 /// github-actions-runner-controller's `runner.sh` runs on the image this builds, and finds the runner, its workspace and the version stamp at
-/// these paths. The controller repository holds the same literals in its own test, so changing one side fails a test there or here
-/// (docs/architecture/runner-image.md, "The contract with runner.sh").
+/// these paths. The stamp holds the whole four-part release, which `runner.sh` compares with its own `RUNNER_RELEASE`, so that a
+/// second fork release of the same upstream version is not taken for the first. The controller repository holds the same literals
+/// in its own test, so changing one side fails a test there or here (docs/architecture/runner-image.md, "The contract with
+/// runner.sh").
 #[test]
 fn build_sh_keeps_the_paths_runner_sh_reads() {
     let build = repo_file("image/build.sh");
     for line in [
         "runner_home=/home/runner/actions-runner\n",
         "runner_work=/home/runner/work\n",
-        "> /etc/gh-runner-image/runner-version",
+        "printf '%s\\n' \"$RUNNER_RELEASE\" > /etc/gh-runner-image/runner-version\n",
         "install_docker() {",
     ] {
         assert!(build.contains(line), "build.sh no longer has {line:?}");

@@ -50,7 +50,8 @@ actionlint
   `github-runner` tag and the `runner` account in them; tests fail if any goes.
 - Keep the names `gh-image-*` for build instances and disks and `gh-runner-*` for images: a deployer limited by name admits only
   those ([Runner image](docs/architecture/runner-image.md#who-may-do-what)).
-- `build.sh` keeps the paths `runner.sh` reads ([Runner image](docs/architecture/runner-image.md#the-contract-with-runnersh)), prints
+- `build.sh` keeps the paths `runner.sh` reads and writes the whole four-part `RUNNER_RELEASE` to the version stamp
+  ([Runner image](docs/architecture/runner-image.md#the-contract-with-runnersh)), prints
   its success line last and only on success, and never logs a secret.
 - Never manage a secret version in OpenTofu: people add them, and the module only reads the newest version's number.
 - This repository is public, and so is its history. Nothing of an installation goes into code, tests, docs or commit messages: no
