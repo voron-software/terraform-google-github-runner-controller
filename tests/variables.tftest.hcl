@@ -17,11 +17,20 @@ override_resource {
   }
 }
 
+override_resource {
+  target = google_service_account.cache
+  values = {
+    email  = "cache-runtime@acme-runners.iam.gserviceaccount.com"
+    member = "serviceAccount:cache-runtime@acme-runners.iam.gserviceaccount.com"
+    name   = "projects/acme-runners/serviceAccounts/cache-runtime@acme-runners.iam.gserviceaccount.com"
+  }
+}
+
 variables {
   project_id                 = "acme-runners"
   location                   = "europe-west3"
   batch_location             = "europe-west10"
-  github_org                 = "acme-org"
+  github_org_id              = 7654321
   github_app_id              = 1
   github_app_installation_id = 2
   github_runner_group_id     = 3
@@ -638,4 +647,141 @@ run "rejects_a_fractional_pending_warning_limit" {
   }
 
   expect_failures = [var.runner_pending_warn_seconds]
+}
+
+# The cache service (cache.tf) is on when `cache_image` is set, and its image is pinned by the same rules as the controller's.
+run "accepts_a_pinned_cache_image" {
+  command = plan
+
+  variables {
+    cache_image = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  }
+}
+
+run "rejects_a_cache_image_that_is_not_pinned" {
+  command = plan
+
+  variables {
+    cache_image = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:latest"
+  }
+
+  expect_failures = [var.cache_image]
+}
+
+run "rejects_a_cache_image_without_a_registry_host" {
+  command = plan
+
+  variables {
+    cache_image = "team/cache:v0.1.0"
+  }
+
+  expect_failures = [var.cache_image]
+}
+
+run "accepts_both_cache_ingress_values" {
+  command = plan
+
+  variables {
+    cache_image   = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_ingress = "all"
+  }
+}
+
+run "rejects_another_cache_ingress" {
+  # Cloud Run's third setting, internal and load balancer, has no load balancer here to admit.
+  command = plan
+
+  variables {
+    cache_ingress = "internal-and-cloud-load-balancing"
+  }
+
+  expect_failures = [var.cache_ingress]
+}
+
+run "rejects_a_cache_ingress_spelled_as_the_api_value" {
+  command = plan
+
+  variables {
+    cache_ingress = "INGRESS_TRAFFIC_INTERNAL_ONLY"
+  }
+
+  expect_failures = [var.cache_ingress]
+}
+
+run "accepts_the_cache_instance_bounds" {
+  command = plan
+
+  variables {
+    cache_max_instances = 1
+  }
+}
+
+run "accepts_the_most_cache_instances" {
+  command = plan
+
+  variables {
+    cache_max_instances = 100
+  }
+}
+
+run "rejects_no_cache_instances" {
+  command = plan
+
+  variables {
+    cache_max_instances = 0
+  }
+
+  expect_failures = [var.cache_max_instances]
+}
+
+run "rejects_too_many_cache_instances" {
+  command = plan
+
+  variables {
+    cache_max_instances = 101
+  }
+
+  expect_failures = [var.cache_max_instances]
+}
+
+run "rejects_a_fractional_cache_instance_count" {
+  command = plan
+
+  variables {
+    cache_max_instances = 2.5
+  }
+
+  expect_failures = [var.cache_max_instances]
+}
+
+# The organisation's numeric id names the unit's organisation to the controller and the cache service alike. It exists before the
+# GitHub App does, so it has no `0` sentinel.
+run "rejects_an_organisation_id_of_zero" {
+  command = plan
+
+  variables {
+    github_org_id = 0
+  }
+
+  expect_failures = [var.github_org_id]
+}
+
+run "rejects_a_negative_organisation_id" {
+  command = plan
+
+  variables {
+    github_org_id = -5
+  }
+
+  expect_failures = [var.github_org_id]
+}
+
+run "rejects_a_fractional_organisation_id" {
+  command = plan
+
+  variables {
+    github_org_id = 7654321.5
+  }
+
+  expect_failures = [var.github_org_id]
 }

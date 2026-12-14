@@ -6,6 +6,7 @@
 | | [Instance templates](architecture/instance-templates.md) | The per-tier VM template Batch creates runners from |
 | | [Runner image](architecture/runner-image.md) | The image each unit builds, how, and who may do what |
 | | [Security model](architecture/security-model.md) | The accounts, the firewall, the secrets and what a job can reach |
+| | [Cache service](architecture/cache-service.md) | The optional cache service: its bucket, account and Cloud Run service, and their ingress |
 | `reference/` | [Deployer requirements](reference/deployer-requirements.md) | APIs, roles and grants a project and its deployer need |
 | | [Tiers](reference/tiers.md) | Tier rules, disk sizes and quotas |
 | `guides/` | [Installing a unit](guides/installing-a-unit.md) | A new unit for an organisation, from project to first job |

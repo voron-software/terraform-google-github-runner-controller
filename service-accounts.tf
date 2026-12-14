@@ -1,6 +1,7 @@
 # The module is applied by an identity that can act as every service account in the project, which creating a Batch job or a
-# scheduler job as one of them needs, but cannot write service account IAM policies (docs/reference/deployer-requirements.md). So
-# nothing here grants anyone access to an account; every grant below is on the project or on a secret.
+# scheduler job as one of them needs, but may be unable to write service account IAM policies (docs/reference/deployer-requirements.md).
+# So nothing here grants anyone access to an account; every grant below is on the project or on a secret. The one exception is the
+# optional cache service's binding on its own account (cache.tf), which only a deployer that can write that policy can turn on.
 resource "google_service_account" "controller_runtime" {
   account_id   = "controller-runtime"
   display_name = "Runner controller runtime"

@@ -3,6 +3,12 @@
 # The image is `controller_image`, a pinned release, so an apply is the only thing that rolls the service out or changes it. Nothing
 # here ignores a change made from outside, such as a `gcloud run deploy`, which the next apply would undo. The names of the
 # environment variables are the contract with github-actions-runner-controller (its docs/reference/configuration.md).
+locals {
+  # `%d` and not tostring(), so that a large id is never written in exponent form, which neither service would read. The cache
+  # service (cache.tf) reads the same value, so the two services cannot name different organisations.
+  github_org_id = format("%d", var.github_org_id)
+}
+
 resource "google_cloud_run_v2_service" "controller" {
   # Off while a new unit waits for its secret versions (variables.tf, `controller_enabled`).
   count = var.controller_enabled ? 1 : 0
@@ -72,8 +78,8 @@ resource "google_cloud_run_v2_service" "controller" {
         value = tostring(var.github_app_installation_id)
       }
       env {
-        name  = "GITHUB_ORG"
-        value = var.github_org
+        name  = "GITHUB_ORG_ID"
+        value = local.github_org_id
       }
       env {
         name  = "GITHUB_RUNNER_GROUP_ID"
@@ -138,6 +144,17 @@ resource "google_cloud_run_v2_service" "controller" {
 
         content {
           name  = "RUNNER_BOOT_IMAGE"
+          value = env.value
+        }
+      }
+
+      # Only while the cache is on (cache.tf): unset, the controller leaves the runners on GitHub's cache, so a unit without the cache
+      # keeps its controller's environment as it was. The URL is the one the cache service builds its upload URLs on (CACHE_BASE_URL).
+      dynamic "env" {
+        for_each = local.cache_enabled ? [local.cache_url] : []
+
+        content {
+          name  = "RUNNER_CACHE_SERVICE_URL"
           value = env.value
         }
       }

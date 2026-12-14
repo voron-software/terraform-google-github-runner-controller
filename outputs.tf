@@ -18,3 +18,11 @@ output "image_family" {
   description = "The Compute Engine image family this unit's runner VMs boot when `boot_baked_image` is true, in the unit's project."
   value       = local.image_family
 }
+
+# The base URL the runners give their actions as the results URL (github-actions-runner-controller docs/architecture/cache-service.md,
+# "The parts"), which the module already passes to the controller (cloudrun.tf). For checking a unit by hand. The deterministic URL
+# (cache.tf), so it is known at plan.
+output "cache_url" {
+  description = "URL of the cache service, `https://cache-<project number>.<batch_location>.run.app`, or null while `cache_image` is unset."
+  value       = local.cache_enabled ? local.cache_url : null
+}

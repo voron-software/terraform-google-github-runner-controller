@@ -45,7 +45,7 @@ person adds the versions, and a second apply turns it on.
      project_id                 = "acme-runners"
      location                   = "europe-west3"
      batch_location             = "europe-west10"
-     github_org                 = "acme-org"
+     github_org_id              = 1234567
      github_app_id              = 0
      github_app_installation_id = 0
      github_runner_group_id     = 0
@@ -59,6 +59,8 @@ person adds the versions, and a second apply turns it on.
      value = module.unit.webhook_url
    }
    ```
+
+   `github_org_id` is the organisation's numeric id, which exists before the App: `gh api orgs/acme-org --jq .id`.
 
    A runner whose Batch job waits longer than `runner_pending_warn_seconds` (300 by default) for its VM is logged once as a
    `runner_waiting_for_vm` warning, which is usually a quota shortfall.

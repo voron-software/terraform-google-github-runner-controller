@@ -47,7 +47,7 @@ variables {
   project_id                 = "acme-runners"
   location                   = "europe-west3"
   batch_location             = "europe-west10"
-  github_org                 = "acme-org"
+  github_org_id              = 7654321
   github_app_id              = 1234567
   github_app_installation_id = 89012345
   github_runner_group_id     = 3
@@ -71,7 +71,7 @@ run "controller_environment_is_the_contract" {
       TASKS_LOCATION             = "europe-west3"
       GITHUB_APP_ID              = "1234567"
       GITHUB_APP_INSTALLATION_ID = "89012345"
-      GITHUB_ORG                 = "acme-org"
+      GITHUB_ORG_ID              = "7654321"
       GITHUB_RUNNER_GROUP_ID     = "3"
       GCP_PROJECT                = "acme-runners"
       BATCH_LOCATION             = "europe-west10"
@@ -143,7 +143,7 @@ run "controller_boots_the_image_it_is_given" {
       TASKS_LOCATION             = "europe-west3"
       GITHUB_APP_ID              = "1234567"
       GITHUB_APP_INSTALLATION_ID = "89012345"
-      GITHUB_ORG                 = "acme-org"
+      GITHUB_ORG_ID              = "7654321"
       GITHUB_RUNNER_GROUP_ID     = "3"
       GCP_PROJECT                = "acme-runners"
       BATCH_LOCATION             = "europe-west10"

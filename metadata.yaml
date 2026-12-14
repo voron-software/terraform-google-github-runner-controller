@@ -25,8 +25,9 @@ spec:
       sourceType: git
       dir: /
   requirements:
-    # Enabled once by the customer: the module enables none. Seven are needed by the apply. `batch.googleapis.com` and
-    # `logging.googleapis.com` are used only after it, by the controller and the runner VMs.
+    # Enabled once by the customer: the module enables none. Eight are needed by the apply, `storage.googleapis.com` only while
+    # the cache service is on. `batch.googleapis.com` and `logging.googleapis.com` are used only after it, by the controller and the
+    # runner VMs, and `iamcredentials.googleapis.com` by the cache service.
     services:
       - batch.googleapis.com
       - cloudresourcemanager.googleapis.com
@@ -34,9 +35,11 @@ spec:
       - cloudtasks.googleapis.com
       - compute.googleapis.com
       - iam.googleapis.com
+      - iamcredentials.googleapis.com
       - logging.googleapis.com
       - run.googleapis.com
       - secretmanager.googleapis.com
+      - storage.googleapis.com
     # What the identity that applies the module holds on the project. Several are broader than the module needs, and the page
     # linked at the top says which and what is narrower.
     roles:
@@ -51,3 +54,4 @@ spec:
           - roles/resourcemanager.projectIamAdmin
           - roles/run.admin
           - roles/secretmanager.admin
+          - roles/storage.admin
