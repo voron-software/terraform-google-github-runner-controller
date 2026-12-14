@@ -34,11 +34,20 @@ Cloud Run's invoker check is off, because GitHub cannot present Google credentia
 `X-Hub-Signature-256` and ignores deliveries from any installation but its own. `/sweep` accepts only a Google-signed ID token for
 the controller's URL issued to the `controller-sweep` account, which Cloud Scheduler sends.
 
+## The cache service authenticates every caller
+
+The optional [cache service](cache-service.md) also has Cloud Run's invoker check off: its callers are the cache client and the
+Azure SDK inside a job, which send GitHub's runtime token and cannot add a Google one. The service accepts a cache or forwarded
+request only with a runtime token signed by GitHub whose `repository_owner_id` is the unit's organisation, `github_org_id`, and an upload only
+with the secret its reservation handed out. Its ingress is `internal` by default, so only traffic through the project's VPC network
+reaches it at all. Its account, `cache-runtime`, holds `roles/storage.objectUser` on the cache bucket and `signBlob` on itself and
+nothing else; the `runner` account, whose token a job can read, gets no access to the bucket.
+
 ## The controller can act as any service account
 
 The controller's `roles/iam.serviceAccountUser` is project-wide and unconditional. IAM conditions cannot target service accounts,
 and a conditional binding would break every job submit. The cost is that the controller can act as any service account in the
-project, the deployer's own account included, so a compromised controller could submit a Batch job that runs as the deploy identity. A
+project, the deployer's own account and `cache-runtime` included, so a compromised controller could submit a Batch job that runs as the deploy identity. A
 compromised controller already holds `roles/batch.jobsEditor` and so can run code on VMs, which limits what the wider grant adds.
 
 The grant stops at the project, and a project holds one unit, so no unit's controller can act as another unit's accounts

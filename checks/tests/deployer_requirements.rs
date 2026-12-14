@@ -90,6 +90,24 @@ const NEEDS: &[Need] = &[
         roles: &["roles/iam.serviceAccountAdmin"],
     },
     Need {
+        ty: "google_service_account_iam_member",
+        api: "iam.googleapis.com",
+        // The cache account's signBlob on itself (cache.tf) writes that account's IAM policy, which
+        // `iam.serviceAccounts.setIamPolicy` allows and the role above holds.
+        roles: &["roles/iam.serviceAccountAdmin"],
+    },
+    Need {
+        ty: "google_storage_bucket",
+        api: "storage.googleapis.com",
+        // `force_destroy` also lists and deletes the bucket's objects before deleting it.
+        roles: &["roles/storage.admin"],
+    },
+    Need {
+        ty: "google_storage_bucket_iam_member",
+        api: "storage.googleapis.com",
+        roles: &["roles/storage.admin"],
+    },
+    Need {
         ty: "data.google_project",
         api: "cloudresourcemanager.googleapis.com",
         // Only reads the project, which every role above can do.
@@ -107,6 +125,10 @@ const RUNTIME_ONLY: &[(&str, &str)] = &[
     (
         "logging.googleapis.com",
         "the runner account writes each task's logs (`roles/logging.logWriter`) and Batch reads them back",
+    ),
+    (
+        "iamcredentials.googleapis.com",
+        "the cache service signs its download URLs with IAM Credentials `signBlob` as its own account",
     ),
 ];
 
@@ -485,6 +507,7 @@ fn sample_metadata() -> Metadata {
             "cloudresourcemanager.googleapis.com",
             "batch.googleapis.com",
             "logging.googleapis.com",
+            "iamcredentials.googleapis.com",
         ]),
         roles: set(&[
             "roles/iam.serviceAccountAdmin",

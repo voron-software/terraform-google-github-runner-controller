@@ -41,13 +41,17 @@ actionlint
 - The tier, sweep-grace and poll-timeout bounds in `variables.tf` repeat the controller's. Change both repositories together.
 - `runner_pending_warn_seconds` in `variables.tf` repeats the controller's bounds for `RUNNER_PENDING_WARN_SECONDS`. Change both
   repositories together.
+- The cache service's environment in `cache.tf` is the contract with the cache crate's `config.rs` in the controller's codebase.
+  Change both repositories together. The cache stays off unless `cache_image` is set, so
+  an installation that upgrades plans no change ([Cache service](docs/architecture/cache-service.md)).
 - Grant the `runner` service account nothing beyond `roles/batch.agentReporter` and `roles/logging.logWriter`; a test fails if it
   gains a role ([Security model](docs/architecture/security-model.md)).
 - Keep `name_prefix` and `create_before_destroy` on the instance templates, and Spot, the `STANDARD` network tier, the
   `github-runner` tag and the `runner` account in them; tests fail if any goes.
 - Keep the names `gh-image-*` for build instances and disks and `gh-runner-*` for images: a deployer limited by name admits only
   those ([Runner image](docs/architecture/runner-image.md#who-may-do-what)).
-- `build.sh` keeps the paths `runner.sh` reads ([Runner image](docs/architecture/runner-image.md#the-contract-with-runnersh)), prints
+- `build.sh` keeps the paths `runner.sh` reads and writes the whole four-part `RUNNER_RELEASE` to the version stamp
+  ([Runner image](docs/architecture/runner-image.md#the-contract-with-runnersh)), prints
   its success line last and only on success, and never logs a secret.
 - Never manage a secret version in OpenTofu: people add them, and the module only reads the newest version's number.
 - This repository is public, and so is its history. Nothing of an installation goes into code, tests, docs or commit messages: no

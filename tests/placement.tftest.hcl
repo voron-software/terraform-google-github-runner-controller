@@ -28,6 +28,15 @@ override_resource {
   }
 }
 
+override_resource {
+  target = google_service_account.cache
+  values = {
+    email  = "cache-runtime@acme-runners.iam.gserviceaccount.com"
+    member = "serviceAccount:cache-runtime@acme-runners.iam.gserviceaccount.com"
+    name   = "projects/acme-runners/serviceAccounts/cache-runtime@acme-runners.iam.gserviceaccount.com"
+  }
+}
+
 override_data {
   target = data.google_project.this
   values = {
@@ -39,7 +48,7 @@ variables {
   project_id                 = "acme-runners"
   location                   = "europe-west3"
   batch_location             = "europe-west10"
-  github_org                 = "acme-org"
+  github_org_id              = 7654321
   github_app_id              = 1
   github_app_installation_id = 2
   github_runner_group_id     = 3
@@ -90,4 +99,34 @@ run "every_regional_resource_names_its_region" {
   # back from the subnetwork in its network interface, never from the provider's configuration. The subnetwork is a full path in
   # batch_location (tests/templates.tftest.hcl), so the region does not depend on the caller. Setting `region` as well would be a
   # forces-new value to keep equal to what the provider records (instance-templates.tf).
+}
+
+# The cache service (cache.tf) is off by default, so its resources are placed only in a plan that turns it on. They are in
+# batch_location, next to the runner VMs, and not in location with the controller.
+run "the_cache_names_its_project_and_the_runners_region" {
+  command = plan
+
+  variables {
+    cache_image = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+  }
+
+  assert {
+    condition = alltrue([
+      google_service_account.cache[0].project == var.project_id,
+      google_storage_bucket.cache[0].project == var.project_id,
+      google_cloud_run_v2_service.cache[0].project == var.project_id,
+    ])
+    error_message = "every cache resource must set its project to project_id"
+  }
+
+  assert {
+    # The two bindings take their project from the bucket and the account they are on, which are checked above.
+    condition     = google_storage_bucket_iam_member.cache_objects[0].bucket == google_storage_bucket.cache[0].name && startswith(google_service_account_iam_member.cache_signs_as_itself[0].service_account_id, "projects/${var.project_id}/")
+    error_message = "the cache bindings must be on the unit's own bucket and account"
+  }
+
+  assert {
+    condition     = lower(google_storage_bucket.cache[0].location) == var.batch_location && google_cloud_run_v2_service.cache[0].location == var.batch_location
+    error_message = "the cache bucket and service must be in batch_location"
+  }
 }

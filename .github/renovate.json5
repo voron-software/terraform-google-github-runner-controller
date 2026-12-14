@@ -3,19 +3,23 @@
   // Cargo, GitHub Actions and the google provider (with .terraform.lock.hcl) are covered by the managers the organisation preset
   // turns on. The managers below are for the pins that sit in the image's scripts, where no manager looks.
   customManagers: [
-    // The runner pin is a version and the sha256 of its tarball, in image/runner-version.env. The
-    // datasource finds the pinned asset by hashing the release's assets until one matches the current digest, then hashes the same
-    // asset of the new release, so a lookup downloads several hundred MB (cached for a day). It looks the release up by tag, and
-    // the tag has a `v` that the files do not, so the `v` is added when reading and taken off when writing.
+    // The runner pin is a release of the runner fork, voron-software/github-actions-runner, and the sha256 of its tarball, in
+    // image/runner-version.env. The datasource reads the digest of a release's asset from the `.sha256` file the fork publishes
+    // beside it, and finds the new release's asset by putting the new version into the old asset's name. It looks the release up
+    // by tag, and the tag has a `v` that the file does not, so the `v` is added when reading and taken off when writing. The fork's
+    // tags are vX.Y.Z.N (docs/architecture/runner-image.md#one-source-for-the-runner-version): the default versioning coerces them
+    // to X.Y.Z and cannot tell two fork releases of one upstream version apart, and `loose` orders them but would also take a
+    // three-part tag, so the versioning is a regex that admits the four-part form only.
     {
-      description: 'Actions runner version and tarball sha256 in image/runner-version.env',
+      description: 'Runner fork release and tarball sha256 in image/runner-version.env',
       customType: 'regex',
       managerFilePatterns: ['/^image/runner-version\\.env$/'],
-      matchStrings: ['RUNNER_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)\\nRUNNER_SHA256=(?<currentDigest>[a-f0-9]{64})'],
+      matchStrings: ['RUNNER_RELEASE=(?<currentValue>\\d+\\.\\d+\\.\\d+\\.\\d+)\\nRUNNER_SHA256=(?<currentDigest>[a-f0-9]{64})'],
       currentValueTemplate: 'v{{{currentValue}}}',
-      autoReplaceStringTemplate: 'RUNNER_VERSION={{{replace \'^v\' \'\' newValue}}}\nRUNNER_SHA256={{{newDigest}}}',
+      autoReplaceStringTemplate: 'RUNNER_RELEASE={{{replace \'^v\' \'\' newValue}}}\nRUNNER_SHA256={{{newDigest}}}',
       datasourceTemplate: 'github-release-attachments',
-      depNameTemplate: 'actions/runner',
+      depNameTemplate: 'voron-software/github-actions-runner',
+      versioningTemplate: 'regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)$',
     },
     {
       // Exact (`=`) in the script, so semver and not cargo's caret ranges, which would count every newer release as in range.

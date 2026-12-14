@@ -62,16 +62,16 @@ runs:
           echo "INSTANCE=gh-image-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
         } >> "$GITHUB_ENV"
     - name: Read the runner pin
-      # image/runner-version.env is the source of truth for the runner version baked into the image. github-actions-runner-controller's
+      # image/runner-version.env is the source of truth for the runner release baked into the image. github-actions-runner-controller's
       # runner.sh pins its own pair and uses the baked runner only when the two agree (docs/architecture/runner-image.md). Checked here for shape, because the values end up in instance metadata and in a download URL.
       shell: bash
       run: |
-        version="$(sed -n 's/^RUNNER_VERSION=//p' "$ACTION_DIR/runner-version.env")"
+        release="$(sed -n 's/^RUNNER_RELEASE=//p' "$ACTION_DIR/runner-version.env")"
         sha256="$(sed -n 's/^RUNNER_SHA256=//p' "$ACTION_DIR/runner-version.env")"
-        [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::RUNNER_VERSION in image/runner-version.env is missing or malformed"; exit 1; }
+        [[ $release =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::RUNNER_RELEASE in image/runner-version.env is missing or malformed"; exit 1; }
         [[ $sha256 =~ ^[0-9a-f]{64}$ ]] || { echo "::error::RUNNER_SHA256 in image/runner-version.env is missing or malformed"; exit 1; }
         {
-          echo "RUNNER_VERSION=$version"
+          echo "RUNNER_RELEASE=$release"
           echo "RUNNER_SHA256=$sha256"
           echo "IMAGE=gh-runner-$(date -u +%Y%m%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
         } >> "$GITHUB_ENV"
@@ -101,7 +101,7 @@ runs:
           --no-service-account --no-scopes \
           --tags gh-image \
           --metadata-from-file startup-script="$ACTION_DIR/build.sh" \
-          --metadata "RUNNER_VERSION=${RUNNER_VERSION},RUNNER_SHA256=${RUNNER_SHA256},serial-port-logging-enable=true"
+          --metadata "RUNNER_RELEASE=${RUNNER_RELEASE},RUNNER_SHA256=${RUNNER_SHA256},serial-port-logging-enable=true"
         # The numeric id is what Cloud Logging keys the serial console by, and the name is gone once the VM is deleted. Only a
         # convenience, so a failed lookup must not fail a VM that was created.
         instance_id="$(gcloud compute instances describe "$INSTANCE" --project "$PROJECT_ID" --zone "$ZONE" --format 'value(id)' || true)"
@@ -216,7 +216,7 @@ runs:
           --source-disk "$INSTANCE" --source-disk-zone "$ZONE" \
           --family "$FAMILY" \
           --storage-location eu \
-          --description "Runner image, built by ${GITHUB_REPOSITORY} run ${GITHUB_RUN_ID} from ${GITHUB_SHA}, runner ${RUNNER_VERSION}"
+          --description "Runner image, built by ${GITHUB_REPOSITORY} run ${GITHUB_RUN_ID} from ${GITHUB_SHA}, runner ${RUNNER_RELEASE}"
     - name: Prune old images
       # Two rules, applied in this order to the images of the family. First, an image whose disk is not BUILD_DISK_GB is deleted
       # whatever its age. A VM cannot boot from a disk smaller than its image, and the family resolves to its newest image, so if

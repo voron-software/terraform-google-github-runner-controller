@@ -48,7 +48,7 @@ variables {
   project_id                 = "acme-runners"
   location                   = "europe-west3"
   batch_location             = "europe-west10"
-  github_org                 = "acme-org"
+  github_org_id              = 7654321
   github_app_id              = 1
   github_app_installation_id = 2
   github_runner_group_id     = 3

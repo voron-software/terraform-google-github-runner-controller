@@ -76,9 +76,18 @@ variable "github_runner_group_id" {
   }
 }
 
-variable "github_org" {
-  type        = string
-  description = "GitHub organisation the runners serve. The controller's GITHUB_ORG."
+# The one name of the unit's organisation, for both services: the controller's GITHUB_ORG_ID, and the cache service's
+# CACHE_REPOSITORY_OWNER_IDS, the owner whose jobs' runtime tokens it accepts (cache.tf). The id and not the login, because the
+# runtime token carries the owner's id and no name, and an id survives a rename of the organisation. No `0` sentinel as for the
+# three ids above: the organisation exists before the App and the runner group do.
+variable "github_org_id" {
+  type        = number
+  description = "Numeric id of the GitHub organisation the runners serve, from `gh api orgs/<org> --jq .id`. The controller's GITHUB_ORG_ID, and the one owner whose jobs may use the cache service."
+
+  validation {
+    condition     = var.github_org_id >= 1 && var.github_org_id == floor(var.github_org_id)
+    error_message = "github_org_id must be a positive whole number."
+  }
 }
 
 # The tiers of runner a job can ask for (docs/reference/tiers.md): the key is the label a job names alone in `runs-on` (github-actions-runner-controller docs/architecture/scale-sets.md), and the value
@@ -238,4 +247,39 @@ variable "controller_enabled" {
   description = "Run the unit's controller and its sweep. False until the unit's two secrets have a version each; the webhook URL output is known either way, for the GitHub App."
   default     = true
   nullable    = false
+}
+
+# The cache service (cache.tf; github-actions-runner-controller docs/architecture/cache-service.md) is on exactly when an image is
+# given. A separate on/off switch would allow a cache that is on with no image to run, which can only fail; with one variable that
+# state cannot be written. Null, the default, creates nothing, so an installation that upgrades the module plans no change. The image
+# is pinned by the rules of `controller_image` above, for the same reasons, and the pattern is the same text.
+variable "cache_image" {
+  type        = string
+  description = "Full reference of the cache service image, pinned as `controller_image` is: `<registry>/<path>:v<X.Y.Z>`, `<registry>/<path>@sha256:<64 hex digits>`, or both. Setting it turns the cache service on: a bucket, an account and a Cloud Run service in `batch_location`. Null, the default, turns it off."
+  default     = null
+
+  validation {
+    condition = var.cache_image == null || (
+      can(regex("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?(/[a-z0-9]+([._-]+[a-z0-9]+)*)+(:v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(@sha256:[a-f0-9]{64})?|@sha256:[a-f0-9]{64})$", var.cache_image))
+      && can(regex("^([^/]*[.:][^/]*|localhost)/", var.cache_image))
+    )
+    error_message = "cache_image must be null or a registry host and path pinned to a release or a digest: <registry host>/<path>:v<X.Y.Z> or <registry host>/<path>@sha256:<64 hex digits>."
+  }
+}
+
+# Internal by the owner's decision: only traffic that arrives through a VPC network of the unit's project reaches the service, a
+# layer in front of its own token check. Cloud Run documents that a VM of the project's network counts as internal even with an
+# external address, which every runner VM has, but no runner has shown it yet (docs/architecture/cache-service.md). `all` is the
+# fallback if it does not, and the service still refuses every request without a valid runtime token. Cloud Run's third setting,
+# internal and load balancing, is left out: the unit has no load balancer.
+variable "cache_ingress" {
+  type        = string
+  description = "Who may reach the cache service: \"internal\", traffic through a VPC network of the unit's project, such as the runner VMs, or \"all\", any address. Read only while `cache_image` is set."
+  default     = "internal"
+  nullable    = false
+
+  validation {
+    condition     = contains(["internal", "all"], var.cache_ingress)
+    error_message = "cache_ingress must be \"internal\" or \"all\"."
+  }
 }

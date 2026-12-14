@@ -24,7 +24,7 @@ one, because `runner.sh` only starts the runner.
 | Rust, for the `runner` account | rustup with the minimal profile and `stable`; `rustfmt`, `clippy`, `rust-src`, `rust-analyzer`, `llvm-tools-preview`; target `wasm32-unknown-unknown`; `cargo-binstall`, and through it `cargo-llvm-cov`, `cargo-nextest`, `cargo-deny` and `trunk` 0.21.14 | What the organisation's workflows install with `dtolnay/rust-toolchain` and `taiki-e/install-action`, which still work and find these in place. `trunk` is pinned because every repository pins it |
 | Node.js | The current 26.x from NodeSource, pinned by major | Frontend builds and the tools that run on Node |
 | .NET | `dotnet-sdk-10.0` from Ubuntu's own feed | Microsoft's package repository has no .NET packages for Ubuntu 24.04, and Ubuntu's feed has 10.0 |
-| Actions runner | The pinned release, extracted and with its dependencies installed | Saves the download and extraction on every job |
+| Actions runner | The pinned release of the runner fork ([below](#one-source-for-the-runner-version)), extracted and with its dependencies installed | Saves the download and extraction on every job |
 | The `runner` account | The account jobs run as, in the `docker` group and with passwordless `sudo` | As on GitHub-hosted runners, because workflows rely on both. The VM is single-use, so neither widens anything |
 | Open-file limit | 65536, soft and hard, for every service, every container and the `runner` account | As on GitHub-hosted runners. Ubuntu's soft limit of 1024 makes a job that holds thousands of files open, such as a storage server in a container, fail with `too many open files` |
 | Background apt | Off: `apt-daily`, `apt-daily-upgrade` and `unattended-upgrades` are masked | A job that runs `sudo apt-get install` must not wait for a background run to release the dpkg lock, or share its CPU. A VM runs one job, so there is nothing for unattended upgrades to protect, and the weekly rebuild keeps the packages current |
@@ -64,15 +64,33 @@ token can be in it.
 
 ## One source for the runner version
 
-The runner version and digest are pinned in `image/runner-version.env`, which is the source of truth for the image. The action
-reads it and passes the two values to the build VM as instance metadata, so the build script contains neither. The VM script
-`runner.sh` is the controller's: the controller embeds it and it runs on a bare VM, so it keeps its own pair as constants.
+The runner is a release of the fork of `actions/runner` at voron-software/github-actions-runner, and not an upstream release:
+only the fork hands actions the URL of the unit's cache service ([Cache service](cache-service.md)). A fork release is one upstream
+release plus the fork's own commits, built and published by the fork's release workflow. Nothing signs it, so its integrity rests
+on the pinned digest.
+
+| Item | Form | Example |
+| --- | --- | --- |
+| Tag, and `RUNNER_RELEASE` without the `v` | `vX.Y.Z.N` | `v2.339.0.1` |
+| Package | `actions-runner-linux-x64-X.Y.Z.N.tar.gz` | `actions-runner-linux-x64-2.339.0.1.tar.gz` |
+| Digest | the same name with `.sha256`, in `sha256sum` format | |
+| Version the runner reports | `X.Y.Z` | `2.339.0` |
+
+`X.Y.Z` is the upstream release it is built on and `N` counts the fork's releases of that version. GitHub stops giving jobs to a
+runner too far behind upstream's latest release, after roughly 30 days, and a runner that has the cache service's URL never updates
+itself, so each upstream release has to become a fork release and reach both pins within days.
+
+The release and digest, `RUNNER_RELEASE` and `RUNNER_SHA256`, are pinned in `image/runner-version.env`, which is the source of
+truth for the image. The action reads it and passes the two values to the build VM as instance metadata, so the build script
+contains neither. The VM script `runner.sh` is the controller's: the controller embeds it and it runs on a bare VM, so it keeps its own pair as constants.
 Renovate bumps the two repositories' pins in separate pull requests, and nothing compares them across repositories, so for a while
 they can differ; the stamp below makes that safe.
 
-The build script writes the version it extracted to `/etc/gh-runner-image/runner-version`, and the VM script uses the extracted
-runner only when that stamp equals its own pin. An image built before a bump is therefore never run with the old runner: the
-script downloads the pinned one for the jobs that start before the next image is ready.
+The build script writes the release it extracted, all four parts, to `/etc/gh-runner-image/runner-version`, and the VM script
+uses the extracted runner only when that stamp equals its own pin. An image built before a bump is therefore never run with the
+old runner: the script downloads the pinned one for the jobs that start before the next image is ready. The stamp holds the
+release and not the version the runner reports, or a second fork release of the same upstream version would be taken for the
+first.
 
 ## Rebuild, retention and failure
 
@@ -111,8 +129,8 @@ image on the next apply. Before the first build succeeds the family does not exi
 ## The contract with runner.sh
 
 The controller's `runner.sh` runs on this image and reads it at fixed paths: the runner in `/home/runner/actions-runner`, the
-workspace root `/home/runner/work`, and the version stamp `/etc/gh-runner-image/runner-version`. `checks/tests/image.rs` holds
-`build.sh` to them, and the controller's repository holds `runner.sh` to the same literals, so a change on one side fails a test until
+workspace root `/home/runner/work`, and the version stamp `/etc/gh-runner-image/runner-version`, which holds `RUNNER_RELEASE`.
+Both sides name the pin `RUNNER_RELEASE` and `RUNNER_SHA256`. `checks/tests/image.rs` holds `build.sh` to them, and the controller's repository holds `runner.sh` to the same literals, so a change on one side fails a test until
 the other side's test is changed with it.
 
 ## Why not the alternatives

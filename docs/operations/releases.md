@@ -34,4 +34,7 @@ templates are made to be replaced. A change that would replace a unit's secrets 
 
 An installation changes the module source's `ref` and the image action's ref to the new tag in one pull request, and applies it.
 Renovate proposes that bump to installations that use it. Which controller release a unit runs is pinned separately, in its
-`controller_image`; a change to the contract between the two is released in both.
+`controller_image`; a change to the contract between the two is released in both. When a release renames or replaces a variable that
+reaches the controller's environment, the installation changes the module's ref, its input and `controller_image` in the same
+apply: a controller of the old contract refuses to start without the variable it knows. The release's notes, which come from its
+pull requests, say so and name the first controller release of the new contract, and such a release is a major one.

@@ -20,7 +20,8 @@ unit is a new project and a new installation, and the module is the same.
 The module's names are fixed: the service accounts `controller-runtime`, `runner` and `controller-sweep`, the service
 `controller`, the scheduler job `sweep-idle-runners`, the secrets `github-app-private-key` and `github-webhook-secret`, the firewall
 rule `gh-runner-deny-ingress`, the instance templates `gh-tier-<label>-…`, the image family `gh-runner` and the build VM
-`gh-image-…`. The last two are inside the names that a deployer limited by name may create
+`gh-image-…`, and with the optional [cache service](cache-service.md) the account `cache-runtime`, the service `cache` and the bucket
+`<project>-gh-cache`, whose name has the project id in it because bucket names are global. The last two are inside the names that a deployer limited by name may create
 ([Runner image](runner-image.md#who-may-do-what)).
 
 A second unit in the same project would collide on every name, and its controller would count and delete the first unit's runners,

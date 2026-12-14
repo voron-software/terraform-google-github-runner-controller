@@ -19,7 +19,7 @@ module "unit" {
   project_id                 = "my-runners"
   location                   = "europe-west3"
   batch_location             = "europe-west10"
-  github_org                 = "acme"
+  github_org_id              = 1234567
   github_app_id              = 123456
   github_app_installation_id = 7890123
   github_runner_group_id     = 3
