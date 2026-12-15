@@ -288,6 +288,27 @@ run "the_cache_environment_is_the_contract" {
   }
 }
 
+run "the_cache_retention_sets_the_entries_rule" {
+  command = plan
+
+  variables {
+    cache_image          = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_retention_days = 30
+  }
+
+  assert {
+    condition = toset([
+      for r in google_storage_bucket.cache[0].lifecycle_rule :
+      "${join(",", one(r.condition).matches_prefix)} age=${coalesce(one(r.condition).age, "none")} custom=${coalesce(one(r.condition).days_since_custom_time, "none")}"
+      ]) == toset([
+      "uploads/ age=1 custom=none",
+      "pending/ age=1 custom=none",
+      "entries/ age=none custom=30",
+    ])
+    error_message = "cache_retention_days must set the entries/ rule's days since customTime and leave the other two rules alone"
+  }
+}
+
 run "the_cache_ingress_can_be_opened_to_all" {
   command = plan
 

@@ -739,3 +739,33 @@ run "rejects_a_fractional_organisation_id" {
 
   expect_failures = [var.github_org_id]
 }
+
+run "accepts_a_cache_retention_of_two_days" {
+  command = plan
+
+  variables {
+    cache_image          = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_retention_days = 2
+  }
+}
+
+run "rejects_a_cache_retention_of_one_day" {
+  # A restore moves customTime only once it is more than a day old, so one day could delete an entry in use.
+  command = plan
+
+  variables {
+    cache_retention_days = 1
+  }
+
+  expect_failures = [var.cache_retention_days]
+}
+
+run "rejects_a_fractional_cache_retention" {
+  command = plan
+
+  variables {
+    cache_retention_days = 2.5
+  }
+
+  expect_failures = [var.cache_retention_days]
+}

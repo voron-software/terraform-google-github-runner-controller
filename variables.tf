@@ -283,3 +283,18 @@ variable "cache_ingress" {
     error_message = "cache_ingress must be \"internal\" or \"all\"."
   }
 }
+
+# Seven by default, GitHub's own "not accessed in over 7 days". At least two because a restore moves an entry's customTime forward
+# only once it is more than a day old (the cache crate's `needs_bump`): with one, an entry restored every few hours could still reach
+# a day since its customTime and be deleted while in use.
+variable "cache_retention_days" {
+  type        = number
+  description = "Days an unused cache entry is kept: the bucket deletes an entry this many days after it was last saved or restored. A whole number, at least 2. Read only while `cache_image` is set."
+  default     = 7
+  nullable    = false
+
+  validation {
+    condition     = var.cache_retention_days == floor(var.cache_retention_days) && var.cache_retention_days >= 2
+    error_message = "cache_retention_days must be a whole number of at least 2."
+  }
+}

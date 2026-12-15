@@ -18,6 +18,7 @@ separate switch would allow a cache that is on with no image to run.
 |---|---|---|
 | `cache_image` | null | The service's image, pinned by the rules of `controller_image`. Setting it creates everything below |
 | `cache_ingress` | `internal` | `internal` or `all` ([Ingress](#ingress)) |
+| `cache_retention_days` | 7 | Days an unused entry is kept, at least 2 ([Why these choices](#why-these-choices)) |
 
 The unit's organisation, `github_org_id`, is the one owner whose jobs may use the cache: the service gets it as
 `CACHE_REPOSITORY_OWNER_IDS`, and refuses a runtime token whose `repository_owner_id` is another. The service's optional settings
@@ -32,7 +33,7 @@ region:
 
 | Resource | Name | Settings |
 |---|---|---|
-| Bucket | `<project>-gh-cache` | Standard class, uniform access, public access prevention enforced, versioning off, soft delete off, and three lifecycle rules: `uploads/` and `pending/` deleted at age 1 day, `entries/` 7 days after their `customTime` |
+| Bucket | `<project>-gh-cache` | Standard class, uniform access, public access prevention enforced, versioning off, soft delete off, and three lifecycle rules: `uploads/` and `pending/` deleted at age 1 day, `entries/` `cache_retention_days` after their `customTime` |
 | Service account | `cache-runtime` | `roles/storage.objectUser` on the bucket, `roles/iam.serviceAccountTokenCreator` on itself, no project role |
 | Cloud Run service | `cache` | Runs as `cache-runtime`; 0 to 1 instance, CPU only during requests, 1 vCPU and 512Mi on the second generation, HTTP/2 to the container (`h2c` on 8080), a 3600 s request timeout, invoker check off, ingress from `cache_ingress` |
 
@@ -67,6 +68,12 @@ measurement is in the controller codebase's design doc.
   the service. A unit whose tiers' `max_runners` add up past that, and whose quota lets that many run at once
   ([Quota](../reference/tiers.md#quota)), can see saves fail when they all save together, which the cache client reports as a
   warning, and the job goes on.
+- **Retention is a lifecycle rule, and at least two days.**The service evicts nothing itself: it sets an
+  entry's `customTime` when it commits it and moves it to now on a restore once it is more than a day old, and the bucket deletes
+  an entry `cache_retention_days` after its `customTime`. Seven, the default, matches GitHub's own eviction of entries not used for
+  seven days. One day is refused because an entry restored every few hours would still reach a day since its last move and be
+  deleted while in use. Cloud Storage applies lifecycle rules up to a day late, so an entry goes between `cache_retention_days` and
+  one day more after its last use.
 - **The APIs are not enabled by the module**, which enables none ([Deployer requirements](../reference/deployer-requirements.md)).
 
 ## Ingress
