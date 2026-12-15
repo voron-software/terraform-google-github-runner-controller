@@ -72,8 +72,8 @@ measurement is in the controller codebase's design doc.
   entry's `customTime` when it commits it and moves it to now on a restore once it is more than a day old, and the bucket deletes
   an entry `cache_retention_days` after its `customTime`. Seven, the default, matches GitHub's own eviction of entries not used for
   seven days. One day is refused because an entry restored every few hours would still reach a day since its last move and be
-  deleted while in use. Cloud Storage applies lifecycle rules up to a day late, so an entry goes between `cache_retention_days` and
-  one day more after its last use.
+  deleted while in use. Lifecycle ages count in whole days and Cloud Storage applies them up to a day late, so an entry goes
+  `cache_retention_days` to two days more after its last use.
 - **The APIs are not enabled by the module**, which enables none ([Deployer requirements](../reference/deployer-requirements.md)).
 
 ## Ingress
