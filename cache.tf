@@ -52,8 +52,8 @@ resource "google_storage_bucket" "cache" {
   force_destroy = true
 
   # Eviction is these rules and no code in the service (docs/architecture/cache-service.md, "Eviction"). Abandoned uploads and
-  # reservations go after a day. An entry goes seven days after its customTime, which the service sets at commit and moves forward
-  # on a restore, so an entry goes when it has not been used for seven days.
+  # reservations go after a day. An entry goes `cache_retention_days` after its customTime, which the service sets at commit and
+  # moves forward on a restore, so an entry goes when it has not been used for that many days.
   lifecycle_rule {
     action {
       type = "Delete"
@@ -78,7 +78,7 @@ resource "google_storage_bucket" "cache" {
     }
     condition {
       matches_prefix         = ["entries/"]
-      days_since_custom_time = 7
+      days_since_custom_time = var.cache_retention_days
     }
   }
 }
