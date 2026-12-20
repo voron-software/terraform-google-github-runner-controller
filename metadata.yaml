@@ -29,6 +29,7 @@ spec:
     # the cache service is on. `batch.googleapis.com` and `logging.googleapis.com` are used only after it, by the controller and the
     # runner VMs, and `iamcredentials.googleapis.com` by the cache service.
     services:
+      - artifactregistry.googleapis.com
       - batch.googleapis.com
       - cloudresourcemanager.googleapis.com
       - cloudscheduler.googleapis.com
@@ -45,6 +46,7 @@ spec:
     roles:
       - level: Project
         roles:
+          - roles/artifactregistry.admin
           - roles/cloudscheduler.admin
           - roles/cloudtasks.queueAdmin
           - roles/compute.instanceAdmin.v1

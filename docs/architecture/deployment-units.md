@@ -21,7 +21,8 @@ The module's names are fixed: the service accounts `controller-runtime`, `runner
 `controller`, the scheduler job `sweep-idle-runners`, the secrets `github-app-private-key` and `github-webhook-secret`, the firewall
 rule `gh-runner-deny-ingress`, the instance templates `gh-tier-<label>-…`, the image family `gh-runner` and the build VM
 `gh-image-…`, and with the optional [cache service](cache-service.md) the account `cache-runtime`, the service `cache` and the bucket
-`<project>-gh-cache`, whose name has the project id in it because bucket names are global. The last two are inside the names that a deployer limited by name may create
+`<project>-gh-cache`, whose name has the project id in it because bucket names are global, and with an image on `ghcr.io` the
+Artifact Registry repository `ghcr` ([below](#where-the-images-come-from)). The last two are inside the names that a deployer limited by name may create
 ([Runner image](runner-image.md#who-may-do-what)).
 
 A second unit in the same project would collide on every name, and its controller would count and delete the first unit's runners,
@@ -38,3 +39,13 @@ project would need a unit prefix on every name and a unit label on every Batch j
 Each unit builds its own image with `image/action.yml`, into its own project's family, and its templates boot that family. No unit
 reads another's image, so a unit needs no image grant, and a unit's image can be rebuilt or rolled back without touching the others
 ([Runner image](runner-image.md)).
+
+## Where the images come from
+
+Cloud Run pulls only from Artifact Registry and Docker Hub. A `controller_image` or `cache_image` on `ghcr.io` is therefore pulled
+through a remote repository `ghcr` that the module creates in the unit's project, in `location` (`registry.tf`): the service runs
+`<location>-docker.pkg.dev/<project>/ghcr/<path>` with the tag or digest exactly as written. The repository fetches the image
+from `ghcr.io` anonymously on the first pull and keeps it, so only a public image can be used this way, and a running unit does not
+depend on `ghcr.io` being up. An image anywhere else is used as written and creates no repository, so an installation that does
+not use `ghcr.io` plans no change.
+

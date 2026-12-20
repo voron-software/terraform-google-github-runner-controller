@@ -26,7 +26,9 @@ person adds the versions, and a second apply turns it on.
   ```
 
 - **The controller image.** The module deploys a controller image that it does not build, pinned by `controller_image`. Cloud Run
-  must be able to pull it when the controller is turned on (step 7).
+  must be able to pull it when the controller is turned on (step 7). A public image on `ghcr.io` needs nothing more: the module
+  pulls it through a remote repository in the unit's project
+  ([Deployment units](../architecture/deployment-units.md#where-the-images-come-from)).
 
 ## Steps
 

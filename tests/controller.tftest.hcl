@@ -35,6 +35,14 @@ override_resource {
   }
 }
 
+# The remote repository's address, which a plan leaves unknown and the services' image is made from (registry.tf).
+override_resource {
+  target = google_artifact_registry_repository.ghcr
+  values = {
+    registry_uri = "europe-west3-docker.pkg.dev/acme-runners/ghcr"
+  }
+}
+
 # The project number of acme-runners, which the controller's deterministic URL is made from.
 override_data {
   target = data.google_project.this
@@ -231,6 +239,58 @@ run "controller_runs_a_digest_when_given_one" {
   assert {
     condition     = google_cloud_run_v2_service.controller[0].template[0].containers[0].image == "europe-west3-docker.pkg.dev/acme-runners/cloudrun/controller@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     error_message = "a digest must reach the service as given"
+  }
+}
+
+run "an_image_outside_ghcr_creates_no_repository" {
+  command = plan
+
+  assert {
+    condition     = length(google_artifact_registry_repository.ghcr) == 0
+    error_message = "an image Cloud Run can pull as it is needs no remote repository"
+  }
+}
+
+run "a_ghcr_image_is_pulled_through_a_remote_repository_with_its_pin" {
+  command = plan
+
+  variables {
+    controller_image = "ghcr.io/acme-org/controller:v0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  }
+
+  assert {
+    condition     = google_cloud_run_v2_service.controller[0].template[0].containers[0].image == "europe-west3-docker.pkg.dev/acme-runners/ghcr/acme-org/controller:v0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    error_message = "a ghcr.io image must be pulled through the unit's remote repository, under the same path and pin"
+  }
+
+  assert {
+    condition = (
+      length(google_artifact_registry_repository.ghcr) == 1
+      && google_artifact_registry_repository.ghcr[0].mode == "REMOTE_REPOSITORY"
+      && google_artifact_registry_repository.ghcr[0].format == "DOCKER"
+      && google_artifact_registry_repository.ghcr[0].location == var.location
+      && google_artifact_registry_repository.ghcr[0].remote_repository_config[0].docker_repository[0].custom_repository[0].uri == "https://ghcr.io"
+    )
+    error_message = "the remote repository must be a Docker pull-through of ghcr.io in the controller's region"
+  }
+}
+
+run "a_ghcr_cache_image_uses_the_same_repository" {
+  command = plan
+
+  variables {
+    controller_image = "ghcr.io/acme-org/controller:v0.1.0"
+    cache_image      = "ghcr.io/acme-org/cache:v0.1.0"
+  }
+
+  assert {
+    condition     = google_cloud_run_v2_service.cache[0].template[0].containers[0].image == "europe-west3-docker.pkg.dev/acme-runners/ghcr/acme-org/cache:v0.1.0"
+    error_message = "a ghcr.io cache image must be pulled through the same remote repository"
+  }
+
+  assert {
+    condition     = length(google_artifact_registry_repository.ghcr) == 1
+    error_message = "one repository serves both images"
   }
 }
 
