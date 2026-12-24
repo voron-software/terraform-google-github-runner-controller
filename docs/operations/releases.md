@@ -24,6 +24,7 @@ a new version.
 | Change | Bump |
 |---|---|
 | A new variable with a default, a new output, a fix that changes no plan of an unchanged caller | Minor or patch |
+| A new default that changes the plan of a caller who does not set the variable | Minor, and the pull request's title says what changes, because the release's notes are made of the titles |
 | A variable removed or renamed, a new variable without a default, a resource whose address changes without a `moved` block in the module, a change to `image_disk_gb` or to the action's inputs | Major |
 
 A change that replaces a resource of an existing unit in place, such as an instance template, is not breaking: the module's

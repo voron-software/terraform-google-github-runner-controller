@@ -33,8 +33,8 @@ person adds the versions, and a second apply turns it on.
 
   | `controller_mode` | Where the count comes from | A job can wait when | `runs-on` |
   |---|---|---|---|
-  | `"scale-set"`, the default | GitHub, which assigns queued jobs to a runner scale set per tier | GitHub does not assign it, which happens to some jobs while the tier has no runner. The controller notices and starts one, half an hour later or more | The tier label alone |
-  | `"webhook"` | The controller's own list, built from the App's `workflow_job` deliveries | Its `queued` delivery was lost. It waits until the delivery is redelivered or another runner of the tier is idle | The tier label, with or without `self-hosted` |
+  | `"webhook"`, the default | The controller's own list, built from the App's `workflow_job` deliveries | Its `queued` delivery was lost. It waits until the delivery is redelivered or another runner of the tier is idle | The tier label, with or without `self-hosted` |
+  | `"scale-set"` | GitHub, which assigns queued jobs to a runner scale set per tier | GitHub does not assign it, which happens to some jobs while the tier has no runner. The controller notices and starts one, half an hour later or more | The tier label alone |
 
 ## Steps
 
