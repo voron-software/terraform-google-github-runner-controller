@@ -42,8 +42,8 @@ actionlint
 - `runner_pending_warn_seconds` in `variables.tf` repeats the controller's bounds for `RUNNER_PENDING_WARN_SECONDS`. Change both
   repositories together.
 - The cache service's environment in `cache.tf` is the contract with the cache crate's `config.rs` in the controller's codebase.
-  Change both repositories together. The cache stays off unless `cache_image` is set, so
-  an installation that upgrades plans no change ([Cache service](docs/architecture/cache-service.md)).
+  Change both repositories together. It runs from `controller_image` with the argument `cache`,
+  which is part of the same contract, and stays off unless `cache_enabled` is true ([Cache service](docs/architecture/cache-service.md)).
 - Grant the `runner` service account nothing beyond `roles/batch.agentReporter` and `roles/logging.logWriter`; a test fails if it
   gains a role ([Security model](docs/architecture/security-model.md)).
 - Keep `name_prefix` and `create_before_destroy` on the instance templates, and Spot, the `STANDARD` network tier, the

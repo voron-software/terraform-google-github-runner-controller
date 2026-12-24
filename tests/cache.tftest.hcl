@@ -1,5 +1,5 @@
 # The optional cache service (cache.tf; github-actions-runner-controller docs/architecture/cache-service.md): off unless
-# `cache_image` is set, and when on a bucket, an account and a Cloud Run service in the runners' region. Runs against a mock google
+# `cache_enabled` is true, and when on a bucket, an account and a Cloud Run service in the runners' region. Runs against a mock google
 # provider (no credentials).
 mock_provider "google" {}
 
@@ -59,7 +59,7 @@ variables {
 }
 
 run "the_cache_is_off_by_default_and_creates_nothing" {
-  # An installation that does not set `cache_image` must plan with no change after upgrading the module.
+  # An installation that does not set `cache_enabled` must plan with no change after upgrading the module.
   command = plan
 
   assert {
@@ -70,7 +70,7 @@ run "the_cache_is_off_by_default_and_creates_nothing" {
       && length(google_service_account_iam_member.cache_signs_as_itself) == 0
       && length(google_cloud_run_v2_service.cache) == 0
     )
-    error_message = "with cache_image unset the module must create no cache resource"
+    error_message = "with cache_enabled unset the module must create no cache resource"
   }
 
   assert {
@@ -83,7 +83,7 @@ run "the_cache_bucket_is_a_private_standard_bucket_in_the_runners_region" {
   command = plan
 
   variables {
-    cache_image = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_enabled = true
   }
 
   assert {
@@ -127,7 +127,7 @@ run "the_cache_bucket_evicts_by_lifecycle_alone" {
   command = plan
 
   variables {
-    cache_image = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_enabled = true
   }
 
   assert {
@@ -154,7 +154,7 @@ run "the_cache_account_reaches_its_bucket_and_signs_as_itself_and_nothing_else" 
   command = plan
 
   variables {
-    cache_image = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_enabled = true
   }
 
   assert {
@@ -207,7 +207,7 @@ run "the_cache_service_runs_in_the_runners_region_with_the_designed_shape" {
   command = plan
 
   variables {
-    cache_image = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_enabled = true
   }
 
   assert {
@@ -216,8 +216,8 @@ run "the_cache_service_runs_in_the_runners_region_with_the_designed_shape" {
   }
 
   assert {
-    condition     = google_cloud_run_v2_service.cache[0].template[0].containers[0].image == var.cache_image
-    error_message = "the cache service must run exactly cache_image"
+    condition     = google_cloud_run_v2_service.cache[0].template[0].containers[0].image == var.controller_image && google_cloud_run_v2_service.cache[0].template[0].containers[0].args == tolist(["cache"])
+    error_message = "the cache service must run exactly controller_image, with the argument that names it"
   }
 
   assert {
@@ -266,7 +266,7 @@ run "the_cache_environment_is_the_contract" {
   command = plan
 
   variables {
-    cache_image = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_enabled = true
   }
 
   assert {
@@ -292,7 +292,7 @@ run "the_cache_retention_sets_the_entries_rule" {
   command = plan
 
   variables {
-    cache_image          = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_enabled        = true
     cache_retention_days = 30
   }
 
@@ -313,7 +313,7 @@ run "the_cache_ingress_can_be_opened_to_all" {
   command = plan
 
   variables {
-    cache_image   = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_enabled = true
     cache_ingress = "all"
   }
 
@@ -328,7 +328,7 @@ run "the_controller_hands_the_runners_the_cache_url" {
   command = plan
 
   variables {
-    cache_image = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_enabled = true
   }
 
   assert {
@@ -361,7 +361,7 @@ run "a_large_organisation_id_is_written_in_decimal_to_both_services" {
   command = plan
 
   variables {
-    cache_image   = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_enabled = true
     github_org_id = 12345678901234
   }
 

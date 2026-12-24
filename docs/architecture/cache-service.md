@@ -1,8 +1,8 @@
 # Cache service
 
 An optional part of a unit, in `cache.tf`: a Cloud Run service that stands in for GitHub's Actions cache for the unit's runners, and
-the Cloud Storage bucket it keeps the entries in. The service is a second program of the controller's codebase, deployed from its
-own image. How it works, its protocol, its objects and its configuration are in that codebase's `docs/architecture/cache-service.md`;
+the Cloud Storage bucket it keeps the entries in. The service is in the controller's image, which runs it when its argument is
+`cache`. How it works, its protocol, its objects and its configuration are in that codebase's `docs/architecture/cache-service.md`;
 this page says what the module creates for it and why.
 
 While the cache is on, the module gives the controller the service's URL as `RUNNER_CACHE_SERVICE_URL`, and the controller hands it
@@ -11,12 +11,13 @@ variable, and the runners use GitHub's cache. The URL is also the output `cache_
 
 ## Turning it on
 
-The cache is on exactly when `cache_image` is set, and off by default, so a unit that upgrades the module plans no change. A
-separate switch would allow a cache that is on with no image to run.
+Set `cache_enabled = true`. It is off by default. The service runs from `controller_image`, which must be controller release v0.4.0
+or later: an older image does not know the argument and starts as a controller without its variables, so the apply fails at the
+`cache` service. A new `controller_image` updates both services.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `cache_image` | null | The service's image, pinned by the rules of `controller_image`. Setting it creates everything below |
+| `cache_enabled` | `false` | Creates everything below |
 | `cache_ingress` | `internal` | `internal` or `all` ([Ingress](#ingress)) |
 | `cache_retention_days` | 7 | Days an unused entry is kept, at least 2 ([Why these choices](#why-these-choices)) |
 

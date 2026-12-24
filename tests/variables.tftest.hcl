@@ -649,40 +649,11 @@ run "rejects_a_fractional_pending_warning_limit" {
   expect_failures = [var.runner_pending_warn_seconds]
 }
 
-# The cache service (cache.tf) is on when `cache_image` is set, and its image is pinned by the same rules as the controller's.
-run "accepts_a_pinned_cache_image" {
-  command = plan
-
-  variables {
-    cache_image = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-  }
-}
-
-run "rejects_a_cache_image_that_is_not_pinned" {
-  command = plan
-
-  variables {
-    cache_image = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:latest"
-  }
-
-  expect_failures = [var.cache_image]
-}
-
-run "rejects_a_cache_image_without_a_registry_host" {
-  command = plan
-
-  variables {
-    cache_image = "team/cache:v0.1.0"
-  }
-
-  expect_failures = [var.cache_image]
-}
-
 run "accepts_both_cache_ingress_values" {
   command = plan
 
   variables {
-    cache_image   = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_enabled = true
     cache_ingress = "all"
   }
 }
@@ -744,7 +715,7 @@ run "accepts_a_cache_retention_of_two_days" {
   command = plan
 
   variables {
-    cache_image          = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_enabled        = true
     cache_retention_days = 2
   }
 }
