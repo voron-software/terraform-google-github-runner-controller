@@ -28,6 +28,14 @@ person adds the versions, and a second apply turns it on.
 - **The controller image.** The module deploys a controller image that it does not build, pinned by `controller_image`. Cloud Run
   must be able to pull it when the controller is turned on (step 7).
 
+- **The controller's mode.** `controller_mode` says how the controller learns that jobs wait. It is a setting of the service alone,
+  so an apply switches it at any time.
+
+  | `controller_mode` | Where the count comes from | A job can wait when | `runs-on` |
+  |---|---|---|---|
+  | `"scale-set"`, the default | GitHub, which assigns queued jobs to a runner scale set per tier | GitHub does not assign it, which happens to some jobs while the tier has no runner. The controller notices and starts one, half an hour later or more | The tier label alone |
+  | `"webhook"` | The controller's own list, built from the App's `workflow_job` deliveries | Its `queued` delivery was lost. It waits until the delivery is redelivered or another runner of the tier is idle | The tier label, with or without `self-hosted` |
+
 ## Steps
 
 1. **Project.** Create a project for the unit, with the APIs, the network and a deployer that holds the roles in
@@ -67,25 +75,70 @@ person adds the versions, and a second apply turns it on.
 
    Apply. It creates the unit's accounts, secrets (with no versions), firewall rule and instance templates, and prints the webhook
    URL, which is known before the controller exists.
-3. **Image build.** Add a workflow that authenticates to Google Cloud as the deployer (for example with
-   `google-github-actions/auth` and workload identity federation) and runs the image action of the same release as the module. It
-   runs on a GitHub-hosted runner, which has the `gcloud` CLI, and on a schedule, weekly for instance:
+3. **Image build.** A scheduled workflow in one of the organisation's private repositories builds the image the runners boot, with
+   the image action of the same release as the module. It authenticates as the deployer, without a stored key, through workload
+   identity federation. The project's owner sets that up once, with `<repository id>` from `gh api repos/acme-org/<repository> --jq .id`:
+
+   ```bash
+   gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project acme-runners
+   gcloud iam workload-identity-pools create github --project acme-runners --location global
+   gcloud iam workload-identity-pools providers create-oidc github --project acme-runners --location global \
+     --workload-identity-pool github --issuer-uri "https://token.actions.githubusercontent.com" \
+     --attribute-mapping "google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
+     --attribute-condition "assertion.repository_id == '<repository id>' && assertion.ref == 'refs/heads/main'"
+   gcloud iam service-accounts add-iam-policy-binding deployer@acme-runners.iam.gserviceaccount.com --project acme-runners \
+     --role roles/iam.workloadIdentityUser \
+     --member "principalSet://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/github/attribute.repository_id/<repository id>"
+   ```
+
+   Here `deployer` is the deployer's service account and `123456789012` the project's number. The condition admits only workflows on
+   `main` of that one repository: the deployer can change the whole project, so whoever can push to that branch can too. The ids are
+   numeric because a name can be taken over after a rename or a deletion
+   ([Workload Identity Federation with deployment pipelines](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines)).
+
+   Then add the workflow, `.github/workflows/image.yml`:
 
    ```yaml
-   - uses: voron-software/terraform-google-github-runner-controller/image@v<X.Y.Z>
-     with:
-       project-id: acme-runners
-       zone: europe-west10-b
+   name: Runner image
+   on:
+     schedule:
+       - cron: "23 3 * * 1"
+     workflow_dispatch:
+   permissions: {}
+   # A cancelled build would leave its VM behind.
+   concurrency:
+     group: runner-image
+     cancel-in-progress: false
+   jobs:
+     build:
+       # GitHub-hosted: it cannot wait for the runners whose image it builds.
+       runs-on: ubuntu-latest
+       timeout-minutes: 70
+       permissions:
+         contents: read
+         id-token: write
+       steps:
+         - uses: google-github-actions/auth@v3
+           with:
+             workload_identity_provider: projects/123456789012/locations/global/workloadIdentityPools/github/providers/github
+             service_account: deployer@acme-runners.iam.gserviceaccount.com
+         - uses: google-github-actions/setup-gcloud@v3
+         - uses: voron-software/terraform-google-github-runner-controller/image@v<X.Y.Z>
+           with:
+             project-id: acme-runners
+             zone: europe-west10-b
    ```
 
    The deployer needs the roles in [Deployer requirements](../reference/deployer-requirements.md) that create and delete instances,
-   disks and images. The zone is in `batch_location`. Run it once now; it builds the family `gh-runner` ([Runner image](../architecture/runner-image.md)).
+   disks and images. The zone is in `batch_location`. Run it once now (`gh workflow run image.yml`); it builds the family `gh-runner`
+   ([Runner image](../architecture/runner-image.md)).
 4. **GitHub App.** In `acme-org`'s settings, create a GitHub App:
    - Webhook: active, with the URL from step 2 and a secret generated now and kept for step 6
      (`WEBHOOK_SECRET="$(openssl rand -hex 32)"`). Nothing answers yet, so GitHub's deliveries fail until step 7.
-   - Organization permission "Self-hosted runners": read and write. The controller creates the scale sets and mints their runners
-     with it.
-   - Repository permission "Actions": read-only. GitHub requires it to offer the `workflow_job` event.
+   - Organization permission "Self-hosted runners": read and write. The controller registers and removes the
+     runners with it, and in scale set mode manages the tiers' scale sets.
+   - Repository permission "Actions": read-only. GitHub requires it to offer the `workflow_job` event, and the
+     controller looks up queued jobs with it.
    - Subscribe to the `workflow_job` event.
    - Where it can be installed: only this account.
 
@@ -120,4 +173,7 @@ person adds the versions, and a second apply turns it on.
    installs Docker and the runner at every boot. A family with no image gives every job a VM that cannot be created, which is why
    this waits.
 9. **Check.** In a private repository of the runner group, run a job with `runs-on: gcp-small`. The job gets a VM within a minute
-   or two, and the VM is deleted when the job ends.
+   or two, and the VM is deleted when the job ends. If not, see
+   [Troubleshooting](../operations/troubleshooting.md).
+
+Upgrading the unit, rotating its secrets and removing it are in [Maintaining a unit](../operations/maintaining-a-unit.md).
