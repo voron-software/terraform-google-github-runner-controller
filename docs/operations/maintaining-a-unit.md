@@ -63,7 +63,8 @@ gcloud compute images delete <image> --project acme-runners
 
 ## Removing a unit
 
-1. **Stop new jobs.** Move the workflows to other runners and let the running jobs finish. In scale set mode, apply
+1. **Stop new jobs and image builds.** Delete the image workflow, or its schedule goes on creating build VMs and images. Move the
+   other workflows to other runners and let the running jobs finish. In scale set mode, apply
    `controller_mode = "webhook"` next, and wait for the log line `retired the tier's runner scale set` for each tier: the scale
    sets are on GitHub's side, and no apply removes them.
 2. **Uninstall the App** from the organisation, so that no more deliveries arrive.
@@ -84,6 +85,7 @@ gcloud compute images delete <image> --project acme-runners
    configuration, and apply. `tofu destroy` does not work here: the two secrets have `prevent_destroy`, which guards them for as long
    as the block is there. The apply deletes the secrets with every version, and the cache bucket with its contents if the cache was
    on. The images are not in the state either, so delete them as in [Rolling back an image](#rolling-back-an-image).
+   Nor are the workload identity pool and the deployer account the image workflow used: delete them if nothing else uses them.
 5. **On GitHub**, delete the App and the runner group.
 
 Cloud Tasks refuses a deleted queue's name for seven days, so the same project cannot hold a unit with the same tiers again before
