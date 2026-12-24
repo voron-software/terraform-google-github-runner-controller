@@ -275,22 +275,17 @@ run "a_ghcr_image_is_pulled_through_a_remote_repository_with_its_pin" {
   }
 }
 
-run "a_ghcr_cache_image_uses_the_same_repository" {
+run "the_cache_runs_the_same_image_from_the_same_repository" {
   command = plan
 
   variables {
     controller_image = "ghcr.io/acme-org/controller:v0.1.0"
-    cache_image      = "ghcr.io/acme-org/cache:v0.1.0"
+    cache_enabled    = true
   }
 
   assert {
-    condition     = google_cloud_run_v2_service.cache[0].template[0].containers[0].image == "europe-west3-docker.pkg.dev/acme-runners/ghcr/acme-org/cache:v0.1.0"
-    error_message = "a ghcr.io cache image must be pulled through the same remote repository"
-  }
-
-  assert {
-    condition     = length(google_artifact_registry_repository.ghcr) == 1
-    error_message = "one repository serves both images"
+    condition     = google_cloud_run_v2_service.cache[0].template[0].containers[0].image == google_cloud_run_v2_service.controller[0].template[0].containers[0].image
+    error_message = "both services must run one image, pulled through the remote repository"
   }
 }
 

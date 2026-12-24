@@ -23,6 +23,6 @@ output "image_family" {
 # "The parts"), which the module already passes to the controller (cloudrun.tf). For checking a unit by hand. The deterministic URL
 # (cache.tf), so it is known at plan.
 output "cache_url" {
-  description = "URL of the cache service, `https://cache-<project number>.<batch_location>.run.app`, or null while `cache_image` is unset."
-  value       = local.cache_enabled ? local.cache_url : null
+  description = "URL of the cache service, `https://cache-<project number>.<batch_location>.run.app`, or null while `cache_enabled` is false."
+  value       = var.cache_enabled ? local.cache_url : null
 }

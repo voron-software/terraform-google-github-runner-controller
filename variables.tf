@@ -249,22 +249,14 @@ variable "controller_enabled" {
   nullable    = false
 }
 
-# The cache service (cache.tf; github-actions-runner-controller docs/architecture/cache-service.md) is on exactly when an image is
-# given. A separate on/off switch would allow a cache that is on with no image to run, which can only fail; with one variable that
-# state cannot be written. Null, the default, creates nothing, so an installation that upgrades the module plans no change. The image
-# is pinned by the rules of `controller_image` above, for the same reasons, and the pattern is the same text.
-variable "cache_image" {
-  type        = string
-  description = "Full reference of the cache service image, pinned as `controller_image` is: `<registry>/<path>:v<X.Y.Z>`, `<registry>/<path>@sha256:<64 hex digits>`, or both. Setting it turns the cache service on: a bucket, an account and a Cloud Run service in `batch_location`. Null, the default, turns it off."
-  default     = null
-
-  validation {
-    condition = var.cache_image == null || (
-      can(regex("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?(/[a-z0-9]+([._-]+[a-z0-9]+)*)+(:v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(@sha256:[a-f0-9]{64})?|@sha256:[a-f0-9]{64})$", var.cache_image))
-      && can(regex("^([^/]*[.:][^/]*|localhost)/", var.cache_image))
-    )
-    error_message = "cache_image must be null or a registry host and path pinned to a release or a digest: <registry host>/<path>:v<X.Y.Z> or <registry host>/<path>@sha256:<64 hex digits>."
-  }
+# The cache service (cache.tf; github-actions-runner-controller docs/architecture/cache-service.md) runs from `controller_image`, so
+# it needs a switch and no image of its own. Off by default, so an installation that does not ask for it gets no bucket and no
+# second service.
+variable "cache_enabled" {
+  type        = bool
+  description = "Run the cache service, which stands in for GitHub's Actions cache for the unit's runners: a bucket, an account and a Cloud Run service in `batch_location`. It runs from `controller_image`, which must be controller release v0.4.0 or later."
+  default     = false
+  nullable    = false
 }
 
 # Internal by the owner's decision: only traffic that arrives through a VPC network of the unit's project reaches the service, a
@@ -274,7 +266,7 @@ variable "cache_image" {
 # internal and load balancing, is left out: the unit has no load balancer.
 variable "cache_ingress" {
   type        = string
-  description = "Who may reach the cache service: \"internal\", traffic through a VPC network of the unit's project, such as the runner VMs, or \"all\", any address. Read only while `cache_image` is set."
+  description = "Who may reach the cache service: \"internal\", traffic through a VPC network of the unit's project, such as the runner VMs, or \"all\", any address. Read only while `cache_enabled` is true."
   default     = "internal"
   nullable    = false
 
@@ -289,7 +281,7 @@ variable "cache_ingress" {
 # a day since its customTime and be deleted while in use.
 variable "cache_retention_days" {
   type        = number
-  description = "Days an unused cache entry is kept: the bucket deletes an entry this many days after it was last saved or restored. A whole number, at least 2. Read only while `cache_image` is set."
+  description = "Days an unused cache entry is kept: the bucket deletes an entry this many days after it was last saved or restored. A whole number, at least 2. Read only while `cache_enabled` is true."
   default     = 7
   nullable    = false
 
