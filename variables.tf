@@ -225,11 +225,12 @@ variable "runner_pending_warn_seconds" {
 }
 
 # The controller's two modes (github-actions-runner-controller docs/architecture/webhook-mode.md). The queues webhook mode uses
-# exist in both (tasks.tf), so this changes the service's environment and nothing else.
+# exist in both (tasks.tf), so this changes the service's environment and nothing else. Webhook mode is the default because GitHub
+# never assigns some jobs to a scale set that has no runner, and such a job waits half an hour or more.
 variable "controller_mode" {
   type        = string
   description = "Where each tier's demand comes from: \"scale-set\", GitHub's runner scale sets, or \"webhook\", the controller's own waiting lists in Cloud Tasks. The controller's CONTROLLER_MODE."
-  default     = "scale-set"
+  default     = "webhook"
   nullable    = false
 
   validation {
