@@ -158,7 +158,7 @@ resource "google_cloud_run_v2_service" "cache" {
 
     containers {
       # Pinned by the caller (variables.tf), as the controller's image is.
-      image = var.cache_image
+      image = local.cache_image
 
       # h2c makes Cloud Run speak HTTP/2 to the container. Without it Cloud Run limits a request to 32 MiB, and every block is 64 MiB;
       # with it an HTTP/1.1 client's larger bodies reach the container whole (github-actions-runner-controller

@@ -30,7 +30,7 @@ variable "batch_location" {
 # Without one the reference names a Docker Hub namespace by default (`team/controller`), and a pin should say where it is pulled from.
 variable "controller_image" {
   type        = string
-  description = "Full reference of the controller image the Cloud Run service runs, pinned: `<registry>/<path>:v<X.Y.Z>`, a release tag (github-actions-runner-controller docs/operations/releases.md), or `<registry>/<path>@sha256:<64 hex digits>`, or both. Not `latest`, not a bare repository and not a commit's tag. Changing it deploys the new image at the next apply."
+  description = "Full reference of the controller image the Cloud Run service runs, pinned: `<registry>/<path>:v<X.Y.Z>`, a release tag (github-actions-runner-controller docs/operations/releases.md), or `<registry>/<path>@sha256:<64 hex digits>`, or both. Not `latest`, not a bare repository and not a commit's tag. A public image on `ghcr.io` is pulled through a remote repository the module creates. Changing it deploys the new image at the next apply."
 
   validation {
     # The second test is the host rule, which the first cannot say without a lookahead: the text up to the first `/` has a `.` or a

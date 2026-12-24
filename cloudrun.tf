@@ -44,7 +44,7 @@ resource "google_cloud_run_v2_service" "controller" {
       # Pinned by the caller (variables.tf), and the image must exist when the apply runs: Cloud Run refuses a revision whose image
       # it cannot pull. A caller that has no build pipeline gets one from a release (github-actions-runner-controller docs/operations/releases.md), so there is no
       # placeholder to create the service with and replace later.
-      image = var.controller_image
+      image = local.controller_image
 
       resources {
         limits = {
