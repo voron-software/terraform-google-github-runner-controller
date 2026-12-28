@@ -29,7 +29,7 @@ account you choose. `roles/owner` holds every entry. `roles/editor` does not, be
 | `iamcredentials.googleapis.com` | The cache service signs its download URLs with `signBlob` as its own account | Runtime only, with the cache on |
 | `artifactregistry.googleapis.com` | `google_artifact_registry_repository`, the remote repository for images on ghcr.io (`registry.tf`); Cloud Run pulls through it | Apply and runtime, with an image on ghcr.io |
 
-`artifactregistry.googleapis.com` is needed only while `controller_image` or `cache_image` is on ghcr.io. `storage.googleapis.com` and `iamcredentials.googleapis.com` are needed only while the cache service is on (`cache_image`, [Cache service](../architecture/cache-service.md)); they
+`artifactregistry.googleapis.com` is needed only while `controller_image` is on ghcr.io. `storage.googleapis.com` and `iamcredentials.googleapis.com` are needed only while the cache service is on (`cache_enabled`, [Cache service](../architecture/cache-service.md)); they
 are listed with the rest because the metadata has no way to say "only when". Batch's own prerequisites are Batch, Compute Engine and Cloud Logging
 ([Get started with Batch](https://cloud.google.com/batch/docs/get-started)). A runtime-only API fails no apply, and a job fails
 for want of it, so a customer enables it with the rest.

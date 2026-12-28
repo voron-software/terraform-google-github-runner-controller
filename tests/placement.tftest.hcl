@@ -107,7 +107,7 @@ run "the_cache_names_its_project_and_the_runners_region" {
   command = plan
 
   variables {
-    cache_image = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_enabled = true
   }
 
   assert {

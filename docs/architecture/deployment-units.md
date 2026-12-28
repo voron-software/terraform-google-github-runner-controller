@@ -42,10 +42,10 @@ reads another's image, so a unit needs no image grant, and a unit's image can be
 
 ## Where the images come from
 
-Cloud Run pulls only from Artifact Registry and Docker Hub. A `controller_image` or `cache_image` on `ghcr.io` is therefore pulled
+Cloud Run pulls only from Artifact Registry and Docker Hub. A `controller_image` on `ghcr.io` is therefore pulled
 through a remote repository `ghcr` that the module creates in the unit's project, in `location` (`registry.tf`): the service runs
 `<location>-docker.pkg.dev/<project>/ghcr/<path>` with the tag or digest exactly as written. The repository fetches the image
 from `ghcr.io` anonymously on the first pull and keeps it, so only a public image can be used this way, and a running unit does not
-depend on `ghcr.io` being up. An image anywhere else is used as written and creates no repository, so an installation that does
-not use `ghcr.io` plans no change.
+depend on `ghcr.io` being up. The cache service runs the same image. An image anywhere else is used as written and creates no
+repository, so an installation that does not use `ghcr.io` plans no change.
 

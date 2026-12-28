@@ -1,12 +1,10 @@
 # The cache service: a Cloud Run service that takes the place of GitHub's Actions cache for the unit's runners, and the bucket it
 # keeps the entries in (github-actions-runner-controller docs/architecture/cache-service.md, "What the unit module provides").
 # Everything here is in `batch_location`, the runners' region, so that a save never leaves Google's network and a restore is a read in
-# the same region. On only while `cache_image` is set (variables.tf); off, nothing here exists.
+# the same region. On only while `cache_enabled` is true (variables.tf); off, nothing here exists.
 #
 # The controller gets the service's URL as RUNNER_CACHE_SERVICE_URL (cloudrun.tf) and hands it to each runner VM.
 locals {
-  cache_enabled = var.cache_image != null
-
   # A local and not the resource's `name`, for the reason `controller_service` is one (sweep.tf): the service's own environment
   # holds its URL.
   cache_service = "cache"
@@ -26,7 +24,7 @@ locals {
 # refuses a dotted name, which only a legacy domain-scoped project id (`example.com:project`) would give, and that is no valid bucket
 # name anyway.
 resource "google_storage_bucket" "cache" {
-  count = local.cache_enabled ? 1 : 0
+  count = var.cache_enabled ? 1 : 0
 
   name     = "${var.project_id}-gh-cache"
   project  = var.project_id
@@ -86,7 +84,7 @@ resource "google_storage_bucket" "cache" {
 # The service's own identity, so that the bucket's rights go to it alone: the controller has no use for them, and the runner account,
 # whose token every job can read, must never hold them.
 resource "google_service_account" "cache" {
-  count = local.cache_enabled ? 1 : 0
+  count = var.cache_enabled ? 1 : 0
 
   account_id   = "cache-runtime"
   display_name = "Runner cache service runtime"
@@ -96,7 +94,7 @@ resource "google_service_account" "cache" {
 # objectUser and not objectAdmin: the service creates, reads, lists, composes, deletes and updates the metadata of objects, and never
 # writes the bucket's IAM policy. On the bucket and not the project, so the account reaches no other bucket.
 resource "google_storage_bucket_iam_member" "cache_objects" {
-  count = local.cache_enabled ? 1 : 0
+  count = var.cache_enabled ? 1 : 0
 
   bucket = google_storage_bucket.cache[0].name
   role   = "roles/storage.objectUser"
@@ -111,7 +109,7 @@ resource "google_storage_bucket_iam_member" "cache_objects" {
 # needs `iam.serviceAccounts.setIamPolicy` on this account, which `roles/iam.serviceAccountAdmin` holds and the narrower custom role
 # in docs/reference/deployer-requirements.md does not, so a deployer limited to that role cannot turn the cache on.
 resource "google_service_account_iam_member" "cache_signs_as_itself" {
-  count = local.cache_enabled ? 1 : 0
+  count = var.cache_enabled ? 1 : 0
 
   service_account_id = google_service_account.cache[0].name
   role               = "roles/iam.serviceAccountTokenCreator"
@@ -121,7 +119,7 @@ resource "google_service_account_iam_member" "cache_signs_as_itself" {
 # The names of the environment variables are the contract with github-actions-runner-controller (crates/cache/src/config.rs and the
 # "Configuration" table of docs/architecture/cache-service.md there).
 resource "google_cloud_run_v2_service" "cache" {
-  count = local.cache_enabled ? 1 : 0
+  count = var.cache_enabled ? 1 : 0
 
   name     = local.cache_service
   location = var.batch_location
@@ -157,8 +155,10 @@ resource "google_cloud_run_v2_service" "cache" {
     }
 
     containers {
-      # Pinned by the caller (variables.tf), as the controller's image is.
-      image = local.cache_image
+      # The controller's image holds this service too, and the argument names the one to run. An image from before it did ignores the
+      # argument and starts as a controller, which stops at its first missing variable, so the revision never serves.
+      image = local.controller_image
+      args  = ["cache"]
 
       # h2c makes Cloud Run speak HTTP/2 to the container. Without it Cloud Run limits a request to 32 MiB, and every block is 64 MiB;
       # with it an HTTP/1.1 client's larger bodies reach the container whole (github-actions-runner-controller
