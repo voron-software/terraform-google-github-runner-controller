@@ -107,7 +107,7 @@ run "the_cache_names_its_project_and_the_runners_region" {
   command = plan
 
   variables {
-    cache_image = "europe-west10-docker.pkg.dev/acme-runners/cloudrun/cache:v0.1.0"
+    cache_enabled = true
   }
 
   assert {
@@ -128,5 +128,18 @@ run "the_cache_names_its_project_and_the_runners_region" {
   assert {
     condition     = lower(google_storage_bucket.cache[0].location) == var.batch_location && google_cloud_run_v2_service.cache[0].location == var.batch_location
     error_message = "the cache bucket and service must be in batch_location"
+  }
+}
+
+run "the_ghcr_repository_names_its_project_and_the_controllers_region" {
+  command = plan
+
+  variables {
+    controller_image = "ghcr.io/acme-org/controller:v0.1.0"
+  }
+
+  assert {
+    condition     = google_artifact_registry_repository.ghcr[0].project == var.project_id && google_artifact_registry_repository.ghcr[0].location == var.location
+    error_message = "the remote repository must set its project to project_id and its region to location"
   }
 }

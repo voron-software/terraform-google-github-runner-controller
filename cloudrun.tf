@@ -44,7 +44,7 @@ resource "google_cloud_run_v2_service" "controller" {
       # Pinned by the caller (variables.tf), and the image must exist when the apply runs: Cloud Run refuses a revision whose image
       # it cannot pull. A caller that has no build pipeline gets one from a release (github-actions-runner-controller docs/operations/releases.md), so there is no
       # placeholder to create the service with and replace later.
-      image = var.controller_image
+      image = local.controller_image
 
       resources {
         limits = {
@@ -151,7 +151,7 @@ resource "google_cloud_run_v2_service" "controller" {
       # Only while the cache is on (cache.tf): unset, the controller leaves the runners on GitHub's cache, so a unit without the cache
       # keeps its controller's environment as it was. The URL is the one the cache service builds its upload URLs on (CACHE_BASE_URL).
       dynamic "env" {
-        for_each = local.cache_enabled ? [local.cache_url] : []
+        for_each = var.cache_enabled ? [local.cache_url] : []
 
         content {
           name  = "RUNNER_CACHE_SERVICE_URL"

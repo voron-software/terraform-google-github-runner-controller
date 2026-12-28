@@ -31,6 +31,12 @@ struct Need {
 
 const NEEDS: &[Need] = &[
     Need {
+        ty: "google_artifact_registry_repository",
+        api: "artifactregistry.googleapis.com",
+        // Creating a repository needs `artifactregistry.repositories.create`, which `repoAdmin` lacks.
+        roles: &["roles/artifactregistry.admin"],
+    },
+    Need {
         ty: "google_cloud_run_v2_service",
         api: "run.googleapis.com",
         // Running the service as `controller-runtime` needs `actAs` on it.
