@@ -67,7 +67,7 @@ run "controller_environment_is_the_contract" {
     condition = {
       for e in google_cloud_run_v2_service.controller[0].template[0].containers[0].env : e.name => e.value if length(e.value_source) == 0 && e.name != "RUNNER_PENDING_WARN_SECONDS"
       } == {
-      CONTROLLER_MODE            = "scale-set"
+      CONTROLLER_MODE            = "webhook"
       TASKS_LOCATION             = "europe-west3"
       GITHUB_APP_ID              = "1234567"
       GITHUB_APP_INSTALLATION_ID = "89012345"
@@ -139,7 +139,7 @@ run "controller_boots_the_image_it_is_given" {
     condition = {
       for e in google_cloud_run_v2_service.controller[0].template[0].containers[0].env : e.name => e.value if length(e.value_source) == 0 && e.name != "RUNNER_BOOT_IMAGE" && e.name != "RUNNER_PENDING_WARN_SECONDS"
       } == {
-      CONTROLLER_MODE            = "scale-set"
+      CONTROLLER_MODE            = "webhook"
       TASKS_LOCATION             = "europe-west3"
       GITHUB_APP_ID              = "1234567"
       GITHUB_APP_INSTALLATION_ID = "89012345"
@@ -458,15 +458,15 @@ run "the_pending_warning_limit_reaches_the_controller" {
   }
 }
 
-run "webhook_mode_reaches_the_controller" {
+run "scale_set_mode_can_be_chosen" {
   command = plan
 
   variables {
-    controller_mode = "webhook"
+    controller_mode = "scale-set"
   }
 
   assert {
-    condition     = [for e in google_cloud_run_v2_service.controller[0].template[0].containers[0].env : e.value if e.name == "CONTROLLER_MODE"] == ["webhook"]
+    condition     = [for e in google_cloud_run_v2_service.controller[0].template[0].containers[0].env : e.value if e.name == "CONTROLLER_MODE"] == ["scale-set"]
     error_message = "controller_mode must reach the controller as CONTROLLER_MODE"
   }
 }

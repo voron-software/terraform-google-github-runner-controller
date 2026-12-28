@@ -54,10 +54,11 @@ Anything else is ignored, and the `ignored workflow_job` log line gives the reas
 | `[self-hosted, gcp-large, gpu]` | Ignored, `labels do not match`: no runner of ours holds `gpu` |
 | `[self-hosted, gcp-small, gcp-large]` | Ignored, `more than one tier label`: no runner holds both labels, so the job would stay queued however many runners were started |
 
-The webhook only decides when a tier is reconciled. Which jobs count for a tier is GitHub's decision: the jobs it assigns to the
-tier's scale set. A job the controller ignores but GitHub assigns to a scale set is still counted, and the next scheduled run
-starts its runner. GitHub assigns a scale set no job that asks for `self-hosted`, so of the jobs above only `[gcp-large]` gets a
-runner; `[self-hosted, gcp-large]` wakes the tier but waits for ever.
+In webhook mode, the default (`controller_mode`), the jobs that wake a tier are the ones that count for it, and a runner takes any of
+them. In scale set mode the webhook only decides when a tier is reconciled. Which jobs count for a tier is then GitHub's decision:
+the jobs it assigns to the tier's scale set. A job the controller ignores but GitHub assigns to a scale set is still counted, and
+the next scheduled run starts its runner. GitHub assigns a scale set no job that asks for `self-hosted`, so in this mode only
+`[gcp-large]` of the jobs above gets a runner; `[self-hosted, gcp-large]` wakes the tier but waits for ever.
 
 `RUNNER_IMPLICIT_LABELS` is empty by default because the labels GitHub adds on its own have not been confirmed for these runners.
 If a registered runner of ours shows, say, `Linux` and `X64`, set `RUNNER_IMPLICIT_LABELS=linux,x64` so that webhooks of jobs
