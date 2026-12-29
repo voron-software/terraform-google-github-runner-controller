@@ -71,8 +71,8 @@ gcloud compute networks create default --subnet-mode=auto --project <project>
 ```
 
 No variable names another network or subnetwork. The module does not manage the subnet and sets none of its options. By Cloud
-Run's documentation the runner VMs, which have external addresses, need no Private Google Access to reach the cache service through
-its internal ingress, which no runner has shown yet ([Cache service](../architecture/cache-service.md#ingress)).
+Run's documentation the runner VMs, which have external addresses, need no Private Google Access to reach the cache service
+through its internal ingress ([Cache service](../architecture/cache-service.md#ingress)).
 
 ## Roles the module grants
 

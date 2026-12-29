@@ -69,7 +69,7 @@ measurement is in the controller codebase's design doc.
   the service. A unit whose tiers' `max_runners` add up past that, and whose quota lets that many run at once
   ([Quota](../reference/tiers.md#quota)), can see saves fail when they all save together, which the cache client reports as a
   warning, and the job goes on.
-- **Retention is a lifecycle rule, and at least two days.**The service evicts nothing itself: it sets an
+- **Retention is a lifecycle rule, and at least two days.** The service evicts nothing itself: it sets an
   entry's `customTime` when it commits it and moves it to now on a restore once it is more than a day old, and the bucket deletes
   an entry `cache_retention_days` after its `customTime`. Seven, the default, matches GitHub's own eviction of entries not used for
   seven days. One day is refused because an entry restored every few hours would still reach a day since its last move and be
@@ -79,15 +79,14 @@ measurement is in the controller codebase's design doc.
 
 ## Ingress
 
-`internal` admits only traffic that arrives through a VPC network of the unit's project, a layer in front of the service's own token
-check. Cloud Run documents that requests from a VPC network of the same project are internal even when the VM has an external
-address, and that such VMs need no further setup
-([Restrict network ingress](https://docs.cloud.google.com/run/docs/securing/ingress)). Private Google Access matters only for VMs
-with no external address and no Cloud NAT
-([Private networking](https://docs.cloud.google.com/run/docs/securing/private-networking)), and every runner VM has an external
-address ([Instance templates](instance-templates.md)). That a runner VM actually reaches an `internal` service is not yet shown; if
-it does not, `cache_ingress = "all"` is the fallback, and the service still refuses every request without a valid runtime token of
-an allowed owner.
+`internal` admits only traffic that arrives through a VPC network of the unit's project, a layer in front of the service's own
+token check. Cloud Run documents that requests from a VPC network of the same project are internal even when the VM has an
+external address, and that such VMs need no further setup ([Restrict network
+ingress](https://docs.cloud.google.com/run/docs/securing/ingress)). Private Google Access matters only for VMs with no external
+address and no Cloud NAT ([Private networking](https://docs.cloud.google.com/run/docs/securing/private-networking)), and every
+runner VM has an external address ([Instance templates](instance-templates.md)). Runner VMs have been shown to reach an `internal`
+service this way, while a request from outside the network gets a `404` from Cloud Run. `cache_ingress = "all"` is for a project
+whose network setup prevents that, and the service still refuses every request without a valid runtime token of an allowed owner.
 
 The runners' subnet, `default` in `batch_location`, belongs to the project and not to the module
 ([Deployer requirements](../reference/deployer-requirements.md#what-the-project-has)), so the module sets none of its options.

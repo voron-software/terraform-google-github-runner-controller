@@ -177,5 +177,28 @@ person adds the versions, and a second apply turns it on.
 9. **Check.** In a private repository of the runner group, run a job with `runs-on: gcp-small`. The job gets a VM within a minute
    or two, and the VM is deleted when the job ends. If not, see
    [Troubleshooting](../operations/troubleshooting.md).
+10. **Turn the cache on (optional).** Without it, the jobs' `actions/cache`, build caches and sccache use GitHub's cache: every
+    save leaves Google's network, which Google bills as egress, and every restore crosses the internet. With it, a second service of
+    the unit keeps the entries in a bucket beside the runners ([Cache service](../architecture/cache-service.md)). No workflow
+    changes.
+
+    It needs controller release v0.4.0 or later in `controller_image`, two more APIs and, for the deployer, the roles that
+    [Deployer requirements](../reference/deployer-requirements.md) mark "with the cache on":
+
+    ```bash
+    gcloud services enable storage.googleapis.com iamcredentials.googleapis.com --project acme-runners
+    ```
+
+    Set `cache_enabled = true` in the module call and apply. VMs that start from then on use it. The cache starts empty, since
+    nothing is copied from GitHub's, so a job's first run saves and only later ones restore. Run a job that uses a cache twice,
+    and look for `committed entry` and then `cache hit`:
+
+    ```bash
+    gcloud logging read 'resource.labels.service_name="cache" AND jsonPayload.message=("committed entry" OR "cache hit" OR "cache miss")' \
+      --project acme-runners --freshness=1h --limit=20 --format='table(timestamp,jsonPayload.message,jsonPayload.key)'
+    ```
+
+    An unused entry is deleted after `cache_retention_days`, 7 by default. No size limit per repository applies, so a workflow
+    that saves under a new key on every run grows the bucket until its old entries age out.
 
 Upgrading the unit, rotating its secrets and removing it are in [Maintaining a unit](../operations/maintaining-a-unit.md).

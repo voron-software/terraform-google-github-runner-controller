@@ -262,9 +262,9 @@ variable "cache_enabled" {
 
 # Internal by the owner's decision: only traffic that arrives through a VPC network of the unit's project reaches the service, a
 # layer in front of its own token check. Cloud Run documents that a VM of the project's network counts as internal even with an
-# external address, which every runner VM has, but no runner has shown it yet (docs/architecture/cache-service.md). `all` is the
-# fallback if it does not, and the service still refuses every request without a valid runtime token. Cloud Run's third setting,
-# internal and load balancing, is left out: the unit has no load balancer.
+# external address, which every runner VM has, and runners have shown it (docs/architecture/cache-service.md). `all` is the
+# fallback for a network where it does not, and the service still refuses every request without a valid runtime token. Cloud Run's
+# third setting, internal and load balancing, is left out: the unit has no load balancer.
 variable "cache_ingress" {
   type        = string
   description = "Who may reach the cache service: \"internal\", traffic through a VPC network of the unit's project, such as the runner VMs, or \"all\", any address. Read only while `cache_enabled` is true."
