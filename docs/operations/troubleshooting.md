@@ -119,3 +119,24 @@ gcloud compute images describe-from-family gh-runner --project acme-runners --fo
 ```
 
 [Runner image](../architecture/runner-image.md) lists what the baked image holds.
+
+## A job's cache is not saved or restored
+
+With `cache_enabled`, the jobs' caches go to the unit's cache service. A failure there is a warning in the job's log, and the job
+goes on without the cache. The jobs' artifact calls pass through the service on their way to GitHub, so a service that is down
+fails those too. Read what it says:
+
+```bash
+gcloud logging read 'resource.labels.service_name="cache"' \
+  --project acme-runners --freshness=1h --limit=50 \
+  --format='table(timestamp,severity,httpRequest.status,jsonPayload.message,jsonPayload.key)'
+```
+
+| You see | Meaning |
+|---|---|
+| No line at all while a job uses a cache | The runner uses GitHub's cache. Its VM started before the cache was turned on |
+| `cache miss` on every run | The key or the paths differ between save and restore, or the save was on another branch: a job restores from its own branch and the default branch, as on GitHub |
+| Status `409` | The entry exists already or another job is saving it. Normal when jobs share a key |
+| Status `429` | More jobs save at once than the one instance takes ([Why these choices](../architecture/cache-service.md#why-these-choices)) |
+
+To go back to GitHub's cache, set `cache_enabled = false` and apply. That deletes the bucket with its entries.
