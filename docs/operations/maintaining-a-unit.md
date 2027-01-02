@@ -14,6 +14,11 @@ Upgrading a unit, rotating its secrets, rolling back an image and removing it. T
 
 A new controller release alone is a change of `controller_image` and an apply.
 
+Do not fall more than a few weeks behind. The runner comes with the image action's release, and GitHub stops giving jobs to a runner
+after roughly 30 days behind the newest version
+([One source for the runner version](../architecture/runner-image.md#one-source-for-the-runner-version)). Rebuilding the image does
+not help: it installs the version its release pins. A tool such as Renovate or Dependabot can propose the new tag in the image workflow.
+
 ## Rotating the secrets
 
 The service pins each secret's newest version by its number, so a new version reaches the controller with the next apply and not
