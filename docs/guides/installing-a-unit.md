@@ -25,6 +25,9 @@ person adds the versions, and a second apply turns it on.
     --format='table(quotas.metric,quotas.limit,quotas.usage)'
   ```
 
+- **Cost.** Google bills the unit to your project: VM time, traffic above 200 GiB a month, and about a dollar a month when no job
+  runs ([Costs](../reference/costs.md)).
+
 - **The controller image.** The module deploys a controller image that it does not build, pinned by `controller_image`. Cloud Run
   must be able to pull it when the controller is turned on (step 7). A public image on `ghcr.io` needs nothing more: the module
   pulls it through a remote repository in the unit's project
@@ -201,4 +204,4 @@ person adds the versions, and a second apply turns it on.
     An unused entry is deleted after `cache_retention_days`, 7 by default. No size limit per repository applies, so a workflow
     that saves under a new key on every run grows the bucket until its old entries age out.
 
-Upgrading the unit, rotating its secrets and removing it are in [Maintaining a unit](../operations/maintaining-a-unit.md).
+Alerts for a unit that has stopped working are in [Monitoring a unit](../operations/monitoring.md). Upgrading the unit, rotating its secrets and removing it are in [Maintaining a unit](../operations/maintaining-a-unit.md).
