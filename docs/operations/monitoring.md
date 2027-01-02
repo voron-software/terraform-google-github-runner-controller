@@ -113,5 +113,5 @@ gcloud scheduler jobs pause sweep-idle-runners --location europe-west3 --project
 gcloud scheduler jobs resume sweep-idle-runners --location europe-west3 --project acme-runners
 ```
 
-In webhook mode jobs still get runners while the sweep is paused. A job whose webhook was lost waits until the sweep resumes, and an
-idle runner may stay up longer.
+In webhook mode jobs still get runners while the sweep is paused, though one whose first start failed may wait until it resumes, and an
+idle runner may stay up longer. In scale set mode a job whose webhook was lost also waits until then.
